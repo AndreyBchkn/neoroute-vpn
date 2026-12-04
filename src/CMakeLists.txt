@@ -191,7 +191,7 @@ if(APPLE)
         MACOSX_BUNDLE_BUNDLE_NAME ${PRODUCT_NAME_SHORT}
         MACOSX_BUNDLE_BUNDLE_VERSION "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}"
         MACOSX_BUNDLE_COPYRIGHT "${PRODUCT_NAME_COPYRIGHT_SHORT}"
-        MACOSX_BUNDLE_GUI_IDENTIFIER ru.topstudia.neoroute
+        MACOSX_BUNDLE_GUI_IDENTIFIER ru.neoroute.vpn
         MACOSX_BUNDLE_ICON_FILE mono_lock.icns
         MACOSX_BUNDLE_INFO_STRING ${PRODUCT_NAME_LONG}
     )
@@ -214,7 +214,7 @@ if(APPLE)
     # NeoRoute: привилегированный хелпер (root-демон launchd, unix-сокет).
     add_executable(neoroute-helper macos/helper/neoroute-helper.cpp)
     set_target_properties(neoroute-helper PROPERTIES
-        OUTPUT_NAME "ru.topstudia.neoroute.helper"
+        OUTPUT_NAME "ru.neoroute.vpn.helper"
         RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin/helper"
     )
 endif()

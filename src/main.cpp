@@ -339,7 +339,7 @@ int main(int argc, char* argv[])
                 return run.status() == QSettings::NoError ? 0 : 1;
 #elif defined(Q_OS_MACOS)
                 const QString plist = QDir::homePath()
-                    + QStringLiteral("/Library/LaunchAgents/ru.topstudia.neoroute.login.plist");
+                    + QStringLiteral("/Library/LaunchAgents/ru.neoroute.vpn.login.plist");
                 if (!enable) {
                     QFile::remove(plist);
                     printf("off\n");
@@ -357,7 +357,7 @@ int main(int argc, char* argv[])
                     "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                     "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
                     "<plist version=\"1.0\">\n<dict>\n"
-                    "    <key>Label</key><string>ru.topstudia.neoroute.login</string>\n"
+                    "    <key>Label</key><string>ru.neoroute.vpn.login</string>\n"
                     "    <key>ProgramArguments</key>\n    <array>\n        <string>%1</string>\n    </array>\n"
                     "    <key>RunAtLoad</key><true/>\n"
                     "    <key>LimitLoadToSessionType</key><string>Aqua</string>\n"

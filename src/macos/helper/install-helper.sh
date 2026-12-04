@@ -9,9 +9,9 @@ APP_RES_DIR="${2:-/Applications/NeoRoute VPN.app/Contents/Resources}"
 echo 1 | sudo -S true 2>/dev/null || true
 
 sudo mkdir -p /Library/PrivilegedHelperTools "/Library/Application Support/NeoRoute"
-sudo cp "$HELPER_SRC" "/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper"
-sudo chown root:wheel "/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper"
-sudo chmod 755 "/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper"
+sudo cp "$HELPER_SRC" "/Library/PrivilegedHelperTools/ru.neoroute.vpn.helper"
+sudo chown root:wheel "/Library/PrivilegedHelperTools/ru.neoroute.vpn.helper"
+sudo chmod 755 "/Library/PrivilegedHelperTools/ru.neoroute.vpn.helper"
 
 # Доверенные префиксы скриптов: бандл в /Applications + каталог разработки.
 {
@@ -21,16 +21,16 @@ sudo chmod 755 "/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper"
 } | sudo tee "/Library/Application Support/NeoRoute/helper.conf" > /dev/null
 
 # launchd: socket activation от root
-sudo tee /Library/LaunchDaemons/ru.topstudia.neoroute.helper.plist > /dev/null << 'PLIST'
+sudo tee /Library/LaunchDaemons/ru.neoroute.vpn.helper.plist > /dev/null << 'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>ru.topstudia.neoroute.helper</string>
+    <string>ru.neoroute.vpn.helper</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper</string>
+        <string>/Library/PrivilegedHelperTools/ru.neoroute.vpn.helper</string>
     </array>
     <key>RunAtLoad</key>
     <true/>
@@ -40,8 +40,8 @@ sudo tee /Library/LaunchDaemons/ru.topstudia.neoroute.helper.plist > /dev/null <
 </plist>
 PLIST
 
-sudo launchctl bootout system/ru.topstudia.neoroute.helper 2>/dev/null || true
-sudo launchctl bootstrap system /Library/LaunchDaemons/ru.topstudia.neoroute.helper
+sudo launchctl bootout system/ru.neoroute.vpn.helper 2>/dev/null || true
+sudo launchctl bootstrap system /Library/LaunchDaemons/ru.neoroute.vpn.helper
 
 # Проверка: подключение к сокету, ожидаем PONG
 sleep 1

@@ -18,7 +18,7 @@
   cryptdata.cpp — ветка __APPLE__ с Keychain (маркер "keychain" в профиле,
   секреты в связке ключей; Windows-блобы честно признаются непереносимыми).
 - **CMake**: скрипты кладутся в Resources бандла, идентификатор
-  ru.topstudia.neoroute, апстримовская APPLE-обвязка (icns, plist,
+  ru.neoroute.vpn, апстримовская APPLE-обвязка (icns, plist,
   Security.framework) сохранена.
 - Windows-сборка после рефакторинга не сломана (exe 2.0.8, self-test OK).
 

@@ -3,10 +3,10 @@
 <plist version="1.0">
 <dict>
     <key>Label</key>
-    <string>ru.topstudia.neoroute.helper</string>
+    <string>ru.neoroute.vpn.helper</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/Library/PrivilegedHelperTools/ru.topstudia.neoroute.helper</string>
+        <string>/Library/PrivilegedHelperTools/ru.neoroute.vpn.helper</string>
     </array>
     <key>Sockets</key>
     <dict>

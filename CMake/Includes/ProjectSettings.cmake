@@ -3,7 +3,7 @@ option(PROJ_GNUTLS_DEBUG "Enable GnuTLS debug mode" OFF)
 option(PROJ_GNUTLS_DEBUG "Enable GnuTLS debug mode" OFF)
 
 # macOS: перезапуск-как-root отключён — права оформляются привилегированным
-# хелпером (ru.topstudia.neoroute.helper); GUI остаётся процессом пользователя.
+# хелпером (ru.neoroute.vpn.helper); GUI остаётся процессом пользователя.
 if(APPLE)
     set(PROJ_ADMIN_PRIV_ELEVATION OFF)
 else()

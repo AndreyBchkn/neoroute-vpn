@@ -636,7 +636,7 @@ void startVpn(int client, const std::vector<std::string>& args)
      * ("NeoRoute VPN.app") ломается. Копируем доверенный скрипт в путь без
      * пробелов под root-владением и передаём openconnect его. */
     const std::string staged =
-        "/Library/PrivilegedHelperTools/ru.topstudia.neoroute.vpnc-script.sh";
+        "/Library/PrivilegedHelperTools/ru.neoroute.vpn.vpnc-script.sh";
     {
         /* Скрипты с Windows-машин приходят с CRLF — bash падает на
          * "/bin/bash^M". Чистим \r при копировании. */

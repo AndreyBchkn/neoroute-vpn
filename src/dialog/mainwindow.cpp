@@ -2231,7 +2231,7 @@ void MainWindow::try_startup_connect()
 /* Путь LaunchAgent автозапуска (маковый аналог ветки Windows Run). */
 static QString macAutostartPath()
 {
-    return QDir::homePath() + QStringLiteral("/Library/LaunchAgents/ru.topstudia.neoroute.login.plist");
+    return QDir::homePath() + QStringLiteral("/Library/LaunchAgents/ru.neoroute.vpn.login.plist");
 }
 #endif
 
@@ -2293,7 +2293,7 @@ void MainWindow::on_autostart_toggled(bool enabled)
                        "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" "
                        "\"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
                        "<plist version=\"1.0\">\n<dict>\n"
-                       "    <key>Label</key><string>ru.topstudia.neoroute.login</string>\n"
+                       "    <key>Label</key><string>ru.neoroute.vpn.login</string>\n"
                        "    <key>ProgramArguments</key>\n    <array>\n%1\n    </array>\n"
                        "    <key>RunAtLoad</key><true/>\n"
                        "    <key>LimitLoadToSessionType</key><string>Aqua</string>\n"
