@@ -1,0 +1,29 @@
+# Сборочные артефакты и зависимости
+build/
+build-*/
+external/
+*.exe
+*.dll
+*.dylib
+*.so
+*.a
+*.o
+*.obj
+*.lib
+*.pdb
+*.zip
+
+# Сгенерированные файлы переводов (собираются из .ts)
+src/translations/*.qm
+
+# Локальные данные
+*.nrprofile
+*.log
+*.user
+CMakeCache.txt
+CMakeFiles/
+
+# Среда разработки
+.vs/
+.vscode/
+.idea/

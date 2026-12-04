@@ -1,0 +1,713 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>EditDialog</class>
+ <widget class="QDialog" name="EditDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>559</width>
+    <height>762</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Изменить</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout">
+   <item>
+    <layout class="QFormLayout" name="settingsProfileLayout">
+     <property name="fieldGrowthPolicy">
+      <enum>QFormLayout::ExpandingFieldsGrow</enum>
+     </property>
+     <item row="0" column="0">
+      <widget class="QLabel" name="nameLabel">
+       <property name="text">
+        <string>Название</string>
+       </property>
+      </widget>
+     </item>
+     <item row="0" column="1">
+      <widget class="QLineEdit" name="nameEdit">
+       <property name="toolTip">
+        <string>Понятное имя для отличия подключений</string>
+       </property>
+       <property name="placeholderText">
+        <string>Уникальное понятное имя подключения</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="0">
+      <widget class="QLabel" name="gatewayLabel">
+       <property name="text">
+        <string>Шлюз</string>
+       </property>
+      </widget>
+     </item>
+     <item row="1" column="1">
+      <widget class="QLineEdit" name="gatewayEdit">
+       <property name="toolTip">
+        <string>Укажите адрес сервера; порт можно указать через двоеточие, например vpn.example.com:443</string>
+       </property>
+       <property name="statusTip">
+        <string/>
+       </property>
+       <property name="whatsThis">
+        <string/>
+       </property>
+       <property name="placeholderText">
+        <string>https://my_server[:443]/[usergroup]</string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="0">
+      <widget class="QLabel" name="usernameLabel">
+       <property name="text">
+        <string>Имя пользователя</string>
+       </property>
+      </widget>
+     </item>
+     <item row="2" column="1">
+      <widget class="QLineEdit" name="usernameEdit">
+       <property name="toolTip">
+        <string>Имя пользователя на этом сервере</string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="0">
+      <widget class="QLabel" name="groupnameLabel">
+       <property name="text">
+        <string>Группа</string>
+       </property>
+      </widget>
+     </item>
+     <item row="3" column="1">
+      <layout class="QHBoxLayout" name="groupnameLayout">
+       <item>
+        <widget class="QLineEdit" name="groupnameEdit">
+         <property name="styleSheet">
+          <string notr="true">background-color:&quot;transparent&quot;</string>
+         </property>
+         <property name="frame">
+          <bool>false</bool>
+         </property>
+         <property name="readOnly">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="groupnameClear">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="text">
+          <string/>
+         </property>
+         <property name="icon">
+          <iconset resource="../openconnect-gui.qrc">
+           <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="4" column="0">
+      <widget class="QLabel" name="caCertificateLabel">
+       <property name="text">
+        <string>Сертификат CA</string>
+       </property>
+      </widget>
+     </item>
+     <item row="4" column="1">
+      <layout class="QHBoxLayout" name="caCertificatLayout">
+       <item>
+        <widget class="QToolButton" name="caCertButton">
+         <property name="text">
+          <string>...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="caCertEdit">
+         <property name="toolTip">
+          <string>Укажите сертификат CA (необязательно). По умолчанию используются системные сертификаты</string>
+         </property>
+         <property name="whatsThis">
+          <string>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;If not set, the system's trusted certificate storage will be used.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="caCertClear">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="text">
+          <string>Очистить</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../openconnect-gui.qrc">
+           <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="6" column="0">
+      <widget class="QLabel" name="serverCertificateLabel">
+       <property name="text">
+        <string>Сертификат сервера</string>
+       </property>
+      </widget>
+     </item>
+     <item row="6" column="1">
+      <layout class="QHBoxLayout" name="serverCertificateLayout">
+       <item>
+        <widget class="QLineEdit" name="serverCertHash">
+         <property name="font">
+          <font>
+           <pointsize>10</pointsize>
+          </font>
+         </property>
+         <property name="styleSheet">
+          <string notr="true">background-color:&quot;transparent&quot;</string>
+         </property>
+         <property name="frame">
+          <bool>false</bool>
+         </property>
+         <property name="readOnly">
+          <bool>true</bool>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="serverCertClear">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="text">
+          <string>Очистить</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../openconnect-gui.qrc">
+           <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="8" column="0">
+      <widget class="QLabel" name="otpTokenLabel">
+       <property name="text">
+        <string>Токен OTP</string>
+       </property>
+      </widget>
+     </item>
+     <item row="8" column="1">
+      <layout class="QHBoxLayout" name="otpTokenLayout">
+       <item>
+        <widget class="QComboBox" name="tokenBox">
+         <property name="minimumSize">
+          <size>
+           <width>140</width>
+           <height>0</height>
+          </size>
+         </property>
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <property name="maxVisibleItems">
+          <number>3</number>
+         </property>
+         <item>
+          <property name="text">
+           <string notr="true">HOTP (RFC4226)</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string notr="true">TOTP (RFC6238)</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>STOKEN (RSA)</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="tokenEdit">
+         <property name="toolTip">
+          <string>Код токена: шестнадцатеричное значение (0x…) или значение, начинающееся с base32:</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QToolButton" name="tokenClear">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="text">
+          <string>...</string>
+         </property>
+         <property name="icon">
+          <iconset resource="../openconnect-gui.qrc">
+           <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="9" column="0">
+      <widget class="QLabel" name="protocolLabel">
+       <property name="text">
+        <string>Протокол VPN</string>
+       </property>
+       <property name="buddy">
+        <cstring>protocolComboBox</cstring>
+       </property>
+      </widget>
+     </item>
+     <item row="9" column="1">
+      <widget class="QComboBox" name="protocolComboBox">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+      </widget>
+     </item>
+     <item row="5" column="1">
+      <widget class="QLineEdit" name="caCertHash">
+       <property name="styleSheet">
+        <string notr="true">background-color:&quot;transparent&quot;</string>
+       </property>
+       <property name="frame">
+        <bool>false</bool>
+       </property>
+       <property name="readOnly">
+        <bool>true</bool>
+       </property>
+      </widget>
+     </item>
+     <item row="10" column="0">
+      <widget class="QLabel" name="interfaceNameLabel">
+       <property name="text">
+        <string>Имя интерфейса</string>
+       </property>
+      </widget>
+     </item>
+     <item row="10" column="1">
+      <widget class="QLineEdit" name="interfaceNameEdit">
+       <property name="toolTip">
+        <string>Override default interface name.
+
+This can be useful in advanced scenarios, e.g. for setting up firewall 
+or routing rules.
+
+Оставьте пустым — имя интерфейса задаётся автоматически.</string>
+       </property>
+       <property name="placeholderText">
+        <string>(Необязательно) своё имя интерфейса</string>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="0">
+      <widget class="QLabel" name="vpncScriptLabel">
+       <property name="text">
+        <string>Скрипт vpnc</string>
+       </property>
+      </widget>
+     </item>
+     <item row="11" column="1">
+      <layout class="QHBoxLayout" name="vpncScriptLayout">
+       <item>
+        <widget class="QToolButton" name="vpncScriptButton">
+         <property name="text">
+          <string>...</string>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLineEdit" name="vpncScriptEdit">
+         <property name="toolTip">
+          <string>Override default vpnc script.
+
+This can be useful in advanced scenarios, e.g. for setting up firewall 
+or routing rules.
+
+Leave blank for default.</string>
+         </property>
+         <property name="placeholderText">
+          <string>(Необязательно) свой скрипт vpnc</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </item>
+     <item row="12" column="1">
+      <widget class="QComboBox" name="loglevelBox">
+       <property name="sizePolicy">
+        <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+         <horstretch>0</horstretch>
+         <verstretch>0</verstretch>
+        </sizepolicy>
+       </property>
+       <property name="currentIndex">
+        <number>0</number>
+       </property>
+       <property name="maxVisibleItems">
+        <number>5</number>
+       </property>
+       <item>
+        <property name="text">
+         <string>(По умолчанию программы)</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Ошибка</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Информация</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Отладка</string>
+        </property>
+       </item>
+       <item>
+        <property name="text">
+         <string>Трассировка</string>
+        </property>
+       </item>
+      </widget>
+     </item>
+     <item row="12" column="0">
+      <widget class="QLabel" name="logLevelLabel">
+       <property name="text">
+        <string>Уровень журнала</string>
+       </property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTabWidget" name="settingsTabWidget">
+     <property name="currentIndex">
+      <number>0</number>
+     </property>
+     <widget class="QWidget" name="localCertificateTab">
+      <attribute name="title">
+       <string>Локальный сертификат</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="verticalLayout_2">
+       <item>
+        <layout class="QFormLayout" name="formLayout_2">
+         <property name="fieldGrowthPolicy">
+          <enum>QFormLayout::ExpandingFieldsGrow</enum>
+         </property>
+         <item row="1" column="0">
+          <widget class="QLabel" name="userCertificateLabel">
+           <property name="text">
+            <string>Сертификат пользователя</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <layout class="QHBoxLayout" name="userCertificateLayout">
+           <item>
+            <widget class="QToolButton" name="userCertButton">
+             <property name="text">
+              <string>...</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLineEdit" name="userCertEdit">
+             <property name="toolTip">
+              <string>Файл сертификата</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QToolButton" name="userCertClear">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
+             <property name="text">
+              <string>Очистить</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../openconnect-gui.qrc">
+               <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </item>
+         <item row="2" column="1">
+          <widget class="QLineEdit" name="userCertHash">
+           <property name="styleSheet">
+            <string notr="true">background-color:&quot;transparent&quot;</string>
+           </property>
+           <property name="frame">
+            <bool>false</bool>
+           </property>
+           <property name="readOnly">
+            <bool>true</bool>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="userKeyLabel">
+           <property name="enabled">
+            <bool>true</bool>
+           </property>
+           <property name="text">
+            <string>Ключ пользователя</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <layout class="QHBoxLayout" name="userKeyLayout">
+           <item>
+            <widget class="QToolButton" name="userKeyButton">
+             <property name="enabled">
+              <bool>true</bool>
+             </property>
+             <property name="text">
+              <string>...</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QLineEdit" name="userKeyEdit">
+             <property name="enabled">
+              <bool>true</bool>
+             </property>
+             <property name="toolTip">
+              <string>Укажите файл закрытого ключа (необязательно). Для файла PKCS #12 достаточно указать сертификат</string>
+             </property>
+            </widget>
+           </item>
+           <item>
+            <widget class="QToolButton" name="userKeyClear">
+             <property name="enabled">
+              <bool>false</bool>
+             </property>
+             <property name="text">
+              <string>Очистить</string>
+             </property>
+             <property name="icon">
+              <iconset resource="../openconnect-gui.qrc">
+               <normaloff>:/images/trashcan.png</normaloff>:/images/trashcan.png</iconset>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </item>
+        </layout>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="systemStoreTab">
+      <attribute name="title">
+       <string>Системное хранилище</string>
+      </attribute>
+      <widget class="QListWidget" name="loadWinCertList">
+       <property name="geometry">
+        <rect>
+         <x>9</x>
+         <y>9</y>
+         <width>316</width>
+         <height>72</height>
+        </rect>
+       </property>
+      </widget>
+      <widget class="QWidget" name="layoutWidget">
+       <property name="geometry">
+        <rect>
+         <x>331</x>
+         <y>35</y>
+         <width>58</width>
+         <height>58</height>
+        </rect>
+       </property>
+       <layout class="QVBoxLayout" name="verticalLayout_3">
+        <item>
+         <widget class="QToolButton" name="loadWinCert">
+          <property name="enabled">
+           <bool>false</bool>
+          </property>
+          <property name="toolTip">
+           <string extracomment="Select that certificate"/>
+          </property>
+          <property name="text">
+           <string>Выбрать</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QToolButton" name="resetWinCertSelection">
+          <property name="text">
+           <string>Сбросить</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </widget>
+   </item>
+   <item>
+    <widget class="QGroupBox" name="settingsGroupBox">
+     <layout class="QVBoxLayout" name="verticalLayout_4">
+      <item>
+       <layout class="QFormLayout" name="formLayout_4">
+        <property name="fieldGrowthPolicy">
+         <enum>QFormLayout::ExpandingFieldsGrow</enum>
+        </property>
+        <item row="0" column="0">
+         <widget class="QLabel" name="reconnectTimeoutLabel">
+          <property name="text">
+           <string>Таймаут переподключения</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QSpinBox" name="reconnectTimeoutSpinBox">
+          <property name="toolTip">
+           <string>Повторять попытки переподключения в течение указанного времени.
+The default timeout is 300 seconds, which means that openconnect can recover VPN connection after a temporary network down time of 300 seconds.</string>
+          </property>
+          <property name="suffix">
+           <string>s</string>
+          </property>
+          <property name="minimum">
+           <number>1</number>
+          </property>
+          <property name="maximum">
+           <number>1000</number>
+          </property>
+          <property name="value">
+           <number>300</number>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QLabel" name="dtlsAttemptPeriodLabel">
+          <property name="text">
+           <string>Период попыток DTLS</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QSpinBox" name="dtlsAttemptPeriodSpinBox">
+          <property name="suffix">
+           <string>s</string>
+          </property>
+          <property name="maximum">
+           <number>1000</number>
+          </property>
+          <property name="value">
+           <number>30</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QGridLayout" name="gridLayout">
+        <item row="0" column="0">
+         <widget class="QCheckBox" name="minimizeBox">
+          <property name="toolTip">
+           <string>Автоматически сворачивать после подключения</string>
+          </property>
+          <property name="text">
+           <string>Сворачивать при подключении</string>
+          </property>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QCheckBox" name="batchModeBox">
+          <property name="toolTip">
+           <string>Запоминать пароль для этого сервера</string>
+          </property>
+          <property name="text">
+           <string>Запоминать пароль</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QCheckBox" name="disableUdpBox">
+          <property name="text">
+           <string>Отключить UDP</string>
+          </property>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QCheckBox" name="useProxyBox">
+          <property name="toolTip">
+           <string>Использовать системные настройки прокси для этого сервера</string>
+          </property>
+          <property name="text">
+           <string>Использовать прокси</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+     </layout>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Save</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <tabstops>
+  <tabstop>nameEdit</tabstop>
+  <tabstop>gatewayEdit</tabstop>
+  <tabstop>usernameEdit</tabstop>
+  <tabstop>groupnameClear</tabstop>
+  <tabstop>caCertButton</tabstop>
+  <tabstop>caCertEdit</tabstop>
+  <tabstop>caCertClear</tabstop>
+  <tabstop>serverCertClear</tabstop>
+  <tabstop>tokenBox</tabstop>
+  <tabstop>tokenEdit</tabstop>
+  <tabstop>tokenClear</tabstop>
+  <tabstop>settingsTabWidget</tabstop>
+  <tabstop>userCertButton</tabstop>
+  <tabstop>userCertEdit</tabstop>
+  <tabstop>userCertClear</tabstop>
+  <tabstop>userKeyButton</tabstop>
+  <tabstop>userKeyEdit</tabstop>
+  <tabstop>userKeyClear</tabstop>
+  <tabstop>minimizeBox</tabstop>
+  <tabstop>batchModeBox</tabstop>
+  <tabstop>disableUdpBox</tabstop>
+  <tabstop>useProxyBox</tabstop>
+  <tabstop>loadWinCertList</tabstop>
+  <tabstop>loadWinCert</tabstop>
+ </tabstops>
+ <resources>
+  <include location="../openconnect-gui.qrc"/>
+ </resources>
+ <connections/>
+</ui>
+
+

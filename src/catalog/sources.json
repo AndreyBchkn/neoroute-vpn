@@ -1,0 +1,307 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "group": "Сервисы",
+      "name": "YouTube",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/youtube.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Discord",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/discord.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Telegram",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/telegram.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "X (Twitter)",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/twitter.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "TikTok",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/tiktok.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Meta (Facebook/Instagram)",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/meta.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Roblox",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/roblox.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Google AI (Gemini)",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/google_ai.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Google Meet",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/google_meet.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Google Play",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/google_play.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "HDrezka",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/hdrezka.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Cloudflare",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/cloudflare.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "CloudFront",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/cloudfront.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "DigitalOcean",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/digitalocean.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "Hetzner",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/hetzner.lst",
+      "default": false
+    },
+    {
+      "group": "Сервисы",
+      "name": "OVH",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Services/ovh.lst",
+      "default": false
+    },
+    {
+      "group": "Общие списки",
+      "name": "Re-filter: домены (все)",
+      "url": "https://raw.githubusercontent.com/1andrevich/Re-filter-lists/main/domains_all.lst",
+      "default": true
+    },
+    {
+      "group": "Общие списки",
+      "name": "Re-filter: IP-подсети",
+      "url": "https://raw.githubusercontent.com/1andrevich/Re-filter-lists/main/ipsum.lst",
+      "default": true
+    },
+    {
+      "group": "Общие списки",
+      "name": "Re-filter: сообщество",
+      "url": "https://raw.githubusercontent.com/1andrevich/Re-filter-lists/main/community.lst",
+      "default": false
+    },
+    {
+      "group": "Общие списки",
+      "name": "Antifilter: домены",
+      "url": "https://antifilter.download/list/domains.lst",
+      "default": false
+    },
+    {
+      "group": "Общие списки",
+      "name": "Antifilter: всё нужное",
+      "url": "https://antifilter.download/list/allyouneed.lst",
+      "default": false
+    },
+    {
+      "group": "Общие списки",
+      "name": "Белый список мобильного интернета",
+      "url": "https://raw.githubusercontent.com/hxehex/russia-mobile-internet-whitelist/main/whitelist.txt",
+      "default": false
+    },
+    {
+      "group": "Россия",
+      "name": "Госуслуги, налоги, суды",
+      "url": "builtin:ru_gov",
+      "default": false
+    },
+    {
+      "group": "Россия",
+      "name": "Банки и платежи",
+      "url": "builtin:ru_banks",
+      "default": false
+    },
+    {
+      "group": "Россия",
+      "name": "Яндекс, почта, соцсети",
+      "url": "builtin:ru_yandex",
+      "default": false
+    },
+    {
+      "group": "Россия",
+      "name": "Маркетплейсы и сервисы",
+      "url": "builtin:ru_market",
+      "default": false
+    },
+    {
+      "group": "Россия",
+      "name": "Связь и интернет-провайдеры",
+      "url": "builtin:ru_telecom",
+      "default": false
+    },
+    {
+      "group": "Категории",
+      "name": "Заблокированные",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Categories/block.lst",
+      "default": false
+    },
+    {
+      "group": "Категории",
+      "name": "Геоблокировка",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Categories/geoblock.lst",
+      "default": false
+    },
+    {
+      "group": "Категории",
+      "name": "Новости",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Categories/news.lst",
+      "default": false
+    },
+    {
+      "group": "Категории",
+      "name": "Аниме",
+      "url": "https://raw.githubusercontent.com/itdoginfo/allow-domains/main/Categories/anime.lst",
+      "default": false
+    }
+  ],
+  "builtin": {
+    "ru_gov": [
+      "gosuslugi.ru",
+      "*.gosuslugi.ru",
+      "esia.gosuslugi.ru",
+      "nalog.gov.ru",
+      "*.nalog.gov.ru",
+      "pfr.gov.ru",
+      "sfr.gov.ru",
+      "mos.ru",
+      "*.mos.ru",
+      "pravo.gov.ru",
+      "sudrf.ru",
+      "mvd.ru",
+      "*.mvd.ru",
+      "gibdd.ru",
+      "rosreestr.gov.ru",
+      "fssp.gov.ru",
+      "gov.ru",
+      "mosreg.ru",
+      "rt.ru",
+      "zakupki.gov.ru",
+      "rkn.gov.ru"
+    ],
+    "ru_banks": [
+      "sberbank.ru",
+      "*.sberbank.ru",
+      "sber.ru",
+      "online.sberbank.ru",
+      "tbank.ru",
+      "tinkoff.ru",
+      "*.tinkoff.ru",
+      "alfabank.ru",
+      "*.alfabank.ru",
+      "vtb.ru",
+      "*.vtb.ru",
+      "gazprombank.ru",
+      "psbank.ru",
+      "pochtabank.ru",
+      "raiffeisen.ru",
+      "sovcombank.ru",
+      "rosbank.ru",
+      "open.ru",
+      "mtsbank.ru",
+      "domrfbank.ru",
+      "nspk.ru",
+      "sbp.nspk.ru",
+      "mirconnect.ru"
+    ],
+    "ru_yandex": [
+      "yandex.ru",
+      "*.yandex.ru",
+      "ya.ru",
+      "*.ya.ru",
+      "yandex.net",
+      "*.yandex.net",
+      "yandexcloud.net",
+      "*.yandexcloud.net",
+      "mail.ru",
+      "*.mail.ru",
+      "vk.com",
+      "*.vk.com",
+      "ok.ru",
+      "*.ok.ru",
+      "dzen.ru",
+      "*.dzen.ru",
+      "kinopoisk.ru",
+      "*.kinopoisk.ru"
+    ],
+    "ru_market": [
+      "ozon.ru",
+      "*.ozon.ru",
+      "wildberries.ru",
+      "*.wildberries.ru",
+      "avito.ru",
+      "*.avito.ru",
+      "market.yandex.ru",
+      "aliexpress.ru",
+      "dns-shop.ru",
+      "mvideo.ru",
+      "eldorado.ru",
+      "cian.ru",
+      "domclick.ru",
+      "2gis.ru",
+      "rzd.ru",
+      "*.rzd.ru",
+      "aeroflot.ru",
+      "s7.ru",
+      "tutu.ru",
+      "ivi.ru",
+      "okko.tv",
+      "kion.ru",
+      "mosenergosbyt.ru",
+      "mosvodokanal.ru"
+    ],
+    "ru_telecom": [
+      "mts.ru",
+      "*.mts.ru",
+      "beeline.ru",
+      "*.beeline.ru",
+      "megafon.ru",
+      "*.megafon.ru",
+      "t2.ru",
+      "*.t2.ru",
+      "tele2.ru",
+      "yota.ru",
+      "*.yota.ru",
+      "rt.ru",
+      "*.rt.ru",
+      "dom.ru",
+      "*.dom.ru",
+      "ertelecom.ru",
+      "mgts.ru",
+      "rostelecom.ru"
+    ]
+  }
+}

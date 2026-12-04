@@ -1,0 +1,601 @@
+{
+  "version": 1,
+  "services": [
+    {
+      "id": "vk",
+      "name": "ВКонтакте",
+      "category": "Соцсети",
+      "color": "#0077FF",
+      "domains": [
+        "vk.com",
+        "vk.me",
+        "vk.ru",
+        "userapi.com",
+        "vk-cdn.net",
+        "vkuseraudio.net",
+        "vkuser.net",
+        "vk-portal.net"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "ok",
+      "name": "Одноклассники",
+      "category": "Соцсети",
+      "color": "#EE8208",
+      "domains": [
+        "ok.ru",
+        "mycdn.me",
+        "okcdn.ru"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "facebook",
+      "name": "Facebook",
+      "category": "Соцсети",
+      "color": "#1877F2",
+      "domains": [
+        "facebook.com",
+        "fb.com",
+        "fbcdn.net",
+        "fbsbx.com",
+        "facebook.net"
+      ],
+      "cidrs": [
+        "157.240.0.0/16",
+        "31.13.24.0/21",
+        "31.13.64.0/18",
+        "66.220.144.0/20",
+        "69.63.176.0/20",
+        "69.171.224.0/19",
+        "74.119.76.0/22",
+        "102.132.96.0/20",
+        "129.134.0.0/17",
+        "173.252.64.0/18",
+        "179.60.192.0/22",
+        "185.60.216.0/22",
+        "204.15.20.0/22",
+        "163.70.128.0/17",
+        "185.89.216.0/22",
+        "199.201.64.0/22",
+        "103.4.96.0/22",
+        "45.64.40.0/22"
+      ]
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "category": "Соцсети",
+      "color": "#E4405F",
+      "domains": [
+        "instagram.com",
+        "cdninstagram.com",
+        "instagr.am"
+      ],
+      "cidrs": [
+        "157.240.0.0/16",
+        "31.13.24.0/21",
+        "31.13.64.0/18",
+        "66.220.144.0/20",
+        "69.63.176.0/20",
+        "69.171.224.0/19",
+        "74.119.76.0/22",
+        "102.132.96.0/20",
+        "129.134.0.0/17",
+        "173.252.64.0/18",
+        "179.60.192.0/22",
+        "185.60.216.0/22",
+        "204.15.20.0/22",
+        "163.70.128.0/17",
+        "185.89.216.0/22",
+        "199.201.64.0/22",
+        "103.4.96.0/22",
+        "45.64.40.0/22"
+      ]
+    },
+    {
+      "id": "threads",
+      "name": "Threads",
+      "category": "Соцсети",
+      "color": "#101010",
+      "domains": [
+        "threads.net",
+        "threads.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "x",
+      "name": "X (Twitter)",
+      "category": "Соцсети",
+      "color": "#111111",
+      "domains": [
+        "x.com",
+        "twitter.com",
+        "twimg.com",
+        "t.co",
+        "tweetdeck.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "reddit",
+      "name": "Reddit",
+      "category": "Соцсети",
+      "color": "#FF4500",
+      "domains": [
+        "reddit.com",
+        "redd.it",
+        "redditmedia.com",
+        "redditstatic.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "pinterest",
+      "name": "Pinterest",
+      "category": "Соцсети",
+      "color": "#E60023",
+      "domains": [
+        "pinterest.com",
+        "pinimg.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "bluesky",
+      "name": "Bluesky",
+      "category": "Соцсети",
+      "color": "#0285FF",
+      "domains": [
+        "bsky.app",
+        "bsky.social"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "linkedin",
+      "name": "LinkedIn",
+      "category": "Соцсети",
+      "color": "#0A66C2",
+      "domains": [
+        "linkedin.com",
+        "licdn.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "telegram",
+      "name": "Telegram",
+      "category": "Мессенджеры и почта",
+      "color": "#229ED9",
+      "domains": [
+        "telegram.org",
+        "telegram.me",
+        "t.me",
+        "tdesktop.com",
+        "telegram-cdn.org",
+        "cdn-telegram.org",
+        "tg.dev",
+        "telegram.dog"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "whatsapp",
+      "name": "WhatsApp",
+      "category": "Мессенджеры и почта",
+      "color": "#25D366",
+      "domains": [
+        "whatsapp.com",
+        "whatsapp.net",
+        "mmg.whatsapp.net",
+        "whatsappbrand.com"
+      ],
+      "cidrs": [
+        "157.240.0.0/16",
+        "31.13.24.0/21",
+        "31.13.64.0/18",
+        "66.220.144.0/20",
+        "69.63.176.0/20",
+        "69.171.224.0/19",
+        "74.119.76.0/22",
+        "102.132.96.0/20",
+        "129.134.0.0/17",
+        "173.252.64.0/18",
+        "179.60.192.0/22",
+        "185.60.216.0/22",
+        "204.15.20.0/22",
+        "163.70.128.0/17",
+        "185.89.216.0/22",
+        "199.201.64.0/22",
+        "103.4.96.0/22",
+        "45.64.40.0/22"
+      ]
+    },
+    {
+      "id": "signal",
+      "name": "Signal",
+      "category": "Мессенджеры и почта",
+      "color": "#3A76F0",
+      "domains": [
+        "signal.org",
+        "signal.art",
+        "whisper.ms"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "viber",
+      "name": "Viber",
+      "category": "Мессенджеры и почта",
+      "color": "#7360F2",
+      "domains": [
+        "viber.com",
+        "viber.net",
+        "cdn.viber.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "discord",
+      "name": "Discord",
+      "category": "Мессенджеры и почта",
+      "color": "#5865F2",
+      "domains": [
+        "discord.com",
+        "discordapp.com",
+        "discordapp.net",
+        "discord.gg",
+        "discord.media"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "protonmail",
+      "name": "Proton Mail",
+      "category": "Мессенджеры и почта",
+      "color": "#6D4AFF",
+      "domains": [
+        "proton.me",
+        "protonmail.com",
+        "protonvpn.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "category": "Медиа и стриминг",
+      "color": "#FF0000",
+      "domains": [
+        "youtube.com",
+        "youtu.be",
+        "ytimg.com",
+        "googlevideo.com",
+        "ggpht.com",
+        "youtube-nocookie.com",
+        "youtubekids.com",
+        "gstatic.com",
+        "googleapis.com",
+        "googleusercontent.com",
+        "yt3.ggpht.com"
+      ],
+      "cidrs": [
+        "1.192.0.0/10",
+        "142.250.0.0/15",
+        "142.251.0.0/16",
+        "172.217.0.0/16",
+        "216.58.192.0/19",
+        "74.125.0.0/16",
+        "173.194.0.0/16",
+        "209.85.128.0/17",
+        "64.233.160.0/19",
+        "72.14.192.0/18",
+        "108.177.0.0/17",
+        "192.178.0.0/15",
+        "216.239.32.0/19",
+        "34.96.0.0/12",
+        "35.190.0.0/17"
+      ]
+    },
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "category": "Медиа и стриминг",
+      "color": "#E50914",
+      "domains": [
+        "netflix.com",
+        "nflxvideo.net",
+        "nflximg.net",
+        "nflxso.net",
+        "nflxext.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "spotify",
+      "name": "Spotify",
+      "category": "Медиа и стриминг",
+      "color": "#1DB954",
+      "domains": [
+        "spotify.com",
+        "scdn.co",
+        "spotifycdn.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "soundcloud",
+      "name": "SoundCloud",
+      "category": "Медиа и стриминг",
+      "color": "#FF5500",
+      "domains": [
+        "soundcloud.com",
+        "sndcdn.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "category": "Медиа и стриминг",
+      "color": "#9146FF",
+      "domains": [
+        "twitch.tv",
+        "ttvnw.net",
+        "jtvnw.net",
+        "ext-twitch.tv"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "openai",
+      "name": "OpenAI / ChatGPT",
+      "category": "AI",
+      "color": "#10A37F",
+      "domains": [
+        "openai.com",
+        "chatgpt.com",
+        "oaistatic.com",
+        "oaiusercontent.com",
+        "auth0.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "anthropic",
+      "name": "Anthropic / Claude",
+      "category": "AI",
+      "color": "#D97757",
+      "domains": [
+        "anthropic.com",
+        "claude.ai"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "gemini",
+      "name": "Google Gemini",
+      "category": "AI",
+      "color": "#4285F4",
+      "domains": [
+        "gemini.google.com",
+        "bard.google.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "huggingface",
+      "name": "Hugging Face",
+      "category": "AI",
+      "color": "#FFD21C",
+      "domains": [
+        "huggingface.co",
+        "hf.co"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "midjourney",
+      "name": "Midjourney",
+      "category": "AI",
+      "color": "#1A1A2E",
+      "domains": [
+        "midjourney.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "category": "Разработка",
+      "color": "#24292F",
+      "domains": [
+        "github.com",
+        "githubusercontent.com",
+        "githubassets.com",
+        "github.io",
+        "github.dev",
+        "ghcr.io"
+      ],
+      "cidrs": [
+        "140.82.112.0/20",
+        "143.55.64.0/20",
+        "185.199.108.0/22",
+        "192.30.252.0/22"
+      ]
+    },
+    {
+      "id": "gitlab",
+      "name": "GitLab",
+      "category": "Разработка",
+      "color": "#FC6D26",
+      "domains": [
+        "gitlab.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "npm",
+      "name": "npm",
+      "category": "Разработка",
+      "color": "#CB3837",
+      "domains": [
+        "npmjs.com",
+        "npmjs.org"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "pypi",
+      "name": "PyPI",
+      "category": "Разработка",
+      "color": "#3775A9",
+      "domains": [
+        "pypi.org",
+        "pythonhosted.org"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "docker",
+      "name": "Docker Hub",
+      "category": "Разработка",
+      "color": "#2496ED",
+      "domains": [
+        "docker.com",
+        "docker.io"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "stackoverflow",
+      "name": "Stack Overflow",
+      "category": "Разработка",
+      "color": "#F48024",
+      "domains": [
+        "stackoverflow.com",
+        "sstatic.net"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "dropbox",
+      "name": "Dropbox",
+      "category": "Облако и хостинг",
+      "color": "#0061FF",
+      "domains": [
+        "dropbox.com",
+        "dropboxapi.com",
+        "dropboxstatic.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "gdrive",
+      "name": "Google Drive",
+      "category": "Облако и хостинг",
+      "color": "#4285F4",
+      "domains": [
+        "drive.google.com",
+        "docs.google.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "onedrive",
+      "name": "OneDrive",
+      "category": "Облако и хостинг",
+      "color": "#0078D4",
+      "domains": [
+        "onedrive.live.com",
+        "sharepoint.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "mega",
+      "name": "MEGA",
+      "category": "Облако и хостинг",
+      "color": "#D9272E",
+      "domains": [
+        "mega.nz",
+        "mega.io"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "steam",
+      "name": "Steam",
+      "category": "Игры",
+      "color": "#171A21",
+      "domains": [
+        "steampowered.com",
+        "steamstatic.com",
+        "steamcommunity.com",
+        "akamaihd.net"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "epicgames",
+      "name": "Epic Games",
+      "category": "Игры",
+      "color": "#2A2A2A",
+      "domains": [
+        "epicgames.com",
+        "unrealengine.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "battlenet",
+      "name": "Battle.net",
+      "category": "Игры",
+      "color": "#148EFF",
+      "domains": [
+        "battle.net",
+        "blizzard.com",
+        "blzstatic.cn"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "playstation",
+      "name": "PlayStation",
+      "category": "Игры",
+      "color": "#003791",
+      "domains": [
+        "playstation.com",
+        "playstation.net"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "amazon",
+      "name": "Amazon",
+      "category": "Магазины",
+      "color": "#FF9900",
+      "domains": [
+        "amazon.com",
+        "media-amazon.com",
+        "ssl-images-amazon.com"
+      ],
+      "cidrs": []
+    },
+    {
+      "id": "aliexpress",
+      "name": "AliExpress",
+      "category": "Магазины",
+      "color": "#E62E04",
+      "domains": [
+        "aliexpress.com",
+        "alicdn.com",
+        "aliexpress.ru"
+      ],
+      "cidrs": []
+    }
+  ]
+}
