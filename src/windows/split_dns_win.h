@@ -41,6 +41,9 @@ struct Options
     std::vector<std::string> domains;   // канонические домены профиля
     std::vector<std::string> upstreams { "8.8.8.8", "8.8.4.4" };  // DNS туннеля
     std::vector<std::string> directUpstreams;  // DNS провайдера для остальных имён
+    /* Необязательный DoH-резолвер: если задан, им спрашиваем первым —
+     * провайдер фильтрует DNS, а HTTPS на 443 обычно доступен. */
+    std::function<std::optional<Bytes>(const Bytes&)> doh;
     unsigned tunnelIfIndex = 0;         // индекс интерфейса туннеля
     unsigned directIfIndex = 0;         // индекс физического интерфейса
     int routeCheckRetries = 20;         // по 25 мс
@@ -135,8 +138,13 @@ private:
         std::string lowered = name;
         for (char& c : lowered) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
         if (!lowered.empty() && lowered.back() == '.') lowered.pop_back();
-        for (const std::string& base : options_.domains) {
-            if (lowered.size() < base.size()) continue;
+        for (const std::string& raw : options_.domains) {
+            std::string base = raw;
+            /* Правило "*.example.com" покрывает и сам домен example.com:
+             * иначе Chrome на адресе без www получает отказ провайдера. */
+            if (base.rfind("*.", 0) == 0) base.erase(0, 2);
+            for (char& c : base) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
+            if (base.empty() || lowered.size() < base.size()) continue;
             if (lowered == base) return true;
             const size_t off = lowered.size() - base.size();
             if (lowered.compare(off, base.size(), base) == 0 && lowered[off - 1] == '.') return true;
@@ -273,17 +281,24 @@ private:
         if (name.empty()) return nodata(query, 1);
         const bool profileName = eligible(name);
         const uint16_t type = qtype(query);
+        /* DoH спрашиваем первым: фильтрация провайдера обходится через 443. */
+        if (options_.doh) {
+            if (auto viaDoh = options_.doh(query)) return *viaDoh;
+        }
         if (!profileName) {
             // Не наш домен: спрашиваем DNS провайдера, без установки маршрутов.
             if (!options_.directUpstreams.empty()) {
                 const auto reply = exchange(Transport::udp, query, options_.directUpstreams);
-                if (reply) {
-                    /* Ответ «имени нет» у провайдера часто означает фильтрацию,
-                     * а не отсутствие домена. Переспрашиваем через туннель
-                     * (Google DNS): так открываются заблокированные имена,
-                     * которых нет в правилах профиля. */
-                    const uint8_t rcode = reply->size() > 3 ? uint8_t((*reply)[3] & 0x0F) : 3;
-                    if (rcode != 3) return *reply;
+                if (reply && reply->size() > 12) {
+                    /* Фильтрация провайдера выглядит по-разному: «имени нет»
+                     * (rcode 3) либо «успех без записей» (rcode 0, 0 ответов).
+                     * Любой такой ответ считаем подозрительным и переспрашиваем
+                     * через туннель (Google DNS). */
+                    const uint8_t rcode = uint8_t((*reply)[3] & 0x0F);
+                    const unsigned answers = (unsigned((*reply)[6]) << 8) | unsigned((*reply)[7]);
+                    if (rcode == 0 && answers > 0) return *reply;
+                } else if (reply) {
+                    return *reply;
                 }
                 if (!reply) {
                     const auto tcpReply = exchange(Transport::tcp, query, options_.directUpstreams);

@@ -41,6 +41,8 @@ extern "C" {
 #include <QCloseEvent>
 #include <QDateTime>
 #include <QDesktopServices>
+#include <QEventLoop>
+#include <QNetworkRequest>
 #include <QDialog>
 #include <QEventTransition>
 #include <QFileSelector>
@@ -130,6 +132,8 @@ static QPixmap make_status_badge(const QColor& color, qreal scale = 1.0)
 #include "cisco_discovery.h"
 #include "../i18n.h"
 #include <QTimer>
+#include <QNetworkReply>
+#include <QNetworkAccessManager>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtNetwork/QNetworkProxy>
 #include <QtNetwork/QNetworkProxyFactory>
@@ -2592,6 +2596,43 @@ void MainWindow::startSplitDnsWindows()
     }
 
     neoroute::split_dns_win::Options options;
+    /* DoH-резолвер: запросы идут HTTPS-ом на 443, поэтому фильтрация DNS
+     * провайдером на них не влияет. Работает в потоке резолвера. */
+    options.doh = [](const neoroute::split_dns::Bytes& query)
+        -> std::optional<neoroute::split_dns::Bytes> {
+        static thread_local QNetworkAccessManager* nam = nullptr;
+        if (!nam) nam = new QNetworkAccessManager();
+        const QList<QUrl> endpoints{
+            QUrl(QStringLiteral("https://1.1.1.1/dns-query")),
+            QUrl(QStringLiteral("https://8.8.8.8/dns-query")),
+        };
+        for (const QUrl& endpoint : endpoints) {
+            QNetworkRequest request(endpoint);
+            request.setHeader(QNetworkRequest::ContentTypeHeader,
+                              QStringLiteral("application/dns-message"));
+            request.setRawHeader("Accept", "application/dns-message");
+            request.setTransferTimeout(3000);
+            QNetworkReply* reply = nam->post(request,
+                QByteArray(reinterpret_cast<const char*>(query.data()),
+                           static_cast<int>(query.size())));
+            QEventLoop loop;
+            QTimer guard;
+            guard.setSingleShot(true);
+            QObject::connect(&guard, &QTimer::timeout, &loop, &QEventLoop::quit);
+            QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+            guard.start(3000);
+            loop.exec();
+            const QByteArray body = reply->readAll();
+            const bool ok = reply->error() == QNetworkReply::NoError && body.size() > 12;
+            reply->deleteLater();
+            if (ok) {
+                return neoroute::split_dns::Bytes(
+                    reinterpret_cast<const std::uint8_t*>(body.constData()),
+                    reinterpret_cast<const std::uint8_t*>(body.constData()) + body.size());
+            }
+        }
+        return std::nullopt;
+    };
     options.tunnelIfIndex = tunnelIndex;
     options.directIfIndex = data.value(QStringLiteral("directIfIndex")).toVariant().toUInt();
     for (const QString& domain : routeDomains) {
@@ -2824,6 +2865,10 @@ void MainWindow::apply_doh_dns(bool enable)
             dnsApplied = ok;
             if (ok) {
                 dnsRestoreDeferred = false;
+                /* Сбрасываем кэш DNS-клиента: иначе Windows держит прежние
+                 * «имени нет» до 15 минут и сайты выглядят недоступными. */
+                QProcess::startDetached(QStringLiteral("ipconfig"),
+                                        { QStringLiteral("/flushdns") });
                 report(T("DoH: настройки физического интерфейса применены и проверены."));
             } else {
                 report(T("DoH не применён: %1").arg(detail.isEmpty() ? T("ошибка запуска или проверки") : detail));
