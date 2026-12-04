@@ -8,6 +8,13 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QRegularExpression>
 
 namespace {
@@ -120,3 +127,128 @@ void Updater::onFinished()
     }
     emit checked(false, QString(), QUrl(), QUrl(), QString());
 }
+
+void Updater::installUpdate(const QUrl& fileUrl)
+{
+    if (m_download || !fileUrl.isValid()) {
+        emit installFailed(QStringLiteral("invalid download url"));
+        return;
+    }
+    m_installerUrl = fileUrl;
+    QNetworkRequest request{fileUrl};
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    request.setHeader(QNetworkRequest::UserAgentHeader,
+                      QStringLiteral("NeoRouteVPN/%1").arg(QStringLiteral(PROJECT_VERSION)));
+    request.setTransferTimeout(180000);
+    m_download = m_net->get(request);
+    connect(m_download, &QNetworkReply::downloadProgress, this,
+            [this](qint64 received, qint64 total) { emit downloadProgress(received, total); });
+    connect(m_download, &QNetworkReply::finished, this, &Updater::onDownloadFinished);
+}
+
+void Updater::onDownloadFinished()
+{
+    QNetworkReply* reply = m_download;
+    m_download = nullptr;
+    reply->deleteLater();
+
+    if (reply->error() != QNetworkReply::NoError) {
+        emit installFailed(reply->errorString());
+        return;
+    }
+
+    const QString suffix = isMac() ? QStringLiteral(".dmg") : QStringLiteral(".exe");
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::TempLocation)
+        + QStringLiteral("/neoroute-update");
+    QDir().mkpath(dir);
+    const QString installerPath = dir + QStringLiteral("/setup") + suffix;
+    QFile out(installerPath);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        emit installFailed(out.errorString());
+        return;
+    }
+    out.write(reply->readAll());
+    out.close();
+
+    QString script;
+    QString error;
+    if (!writeInstallScript(installerPath, &script, &error)) {
+        emit installFailed(error);
+        return;
+    }
+
+    /* Запускаем сценарий отдельно от программы: она сейчас закроется, а
+     * сценарий должен пережить её и поставить новую версию. */
+#ifdef Q_OS_WIN
+    const QString runner = QStringLiteral("cmd.exe");
+    const QStringList runnerArgs{ QStringLiteral("/c"), QStringLiteral("start"),
+                                  QStringLiteral(""), QStringLiteral("/min"),
+                                  QDir::toNativeSeparators(script) };
+#else
+    const QString runner = QStringLiteral("/usr/bin/osascript");
+    const QStringList runnerArgs{ QStringLiteral("-e"),
+        QStringLiteral("do shell script \"/bin/bash %1\" with administrator privileges").arg(script) };
+#endif
+    const bool started = QProcess::startDetached(runner, runnerArgs);
+    if (!started) {
+        emit installFailed(QStringLiteral("could not start installer script"));
+        return;
+    }
+    emit installStarted();
+}
+
+bool Updater::writeInstallScript(const QString& installerPath, QString* scriptPath, QString* error)
+{
+    Q_UNUSED(scriptPath);
+#ifdef Q_OS_WIN
+    /* Windows: ждём закрытия программы, ставим молча, запускаем снова.
+     * Установщик требует прав администратора — Windows покажет UAC. */
+    const QString appExe = QCoreApplication::applicationFilePath();
+    const QString bat = QFileInfo(installerPath).absolutePath() + QStringLiteral("/install.cmd");
+    QFile f(bat);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        *error = f.errorString();
+        return false;
+    }
+    QTextStream ts(&f);
+    ts << "@echo off\r\n"
+       << "timeout /t 3 /nobreak >nul\r\n"
+       << "\"" << QDir::toNativeSeparators(installerPath) << "\" /S\r\n"
+       << "start \"\" \"" << QDir::toNativeSeparators(appExe) << "\"\r\n"
+       << "del \"%~dp0setup.exe\" >nul 2>&1\r\n"
+       << "del \"%~f0\" >nul 2>&1\r\n";
+    f.close();
+    *scriptPath = bat;
+    return true;
+#else
+    /* macOS: монтируем DMG, заменяем приложение, ставим хелпер, запускаем.
+     * Всё под администратором — система один раз спросит пароль. */
+    const QString sh = QFileInfo(installerPath).absolutePath() + QStringLiteral("/install.sh");
+    const QString dmgEsc = installerPath;
+    QFile f(sh);
+    if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        *error = f.errorString();
+        return false;
+    }
+    QTextStream ts(&f);
+    ts << "#!/bin/bash\n"
+       << "sleep 4\n"
+       << "MNT=$(/usr/bin/hdiutil attach -nobrowse -readonly \"" << dmgEsc << "\" | /usr/bin/tail -1 | /usr/bin/awk '{print $3}')\n"
+       << "/usr/bin/killall -TERM 'NeoRoute VPN' 2>/dev/null || true\n"
+       << "sleep 2\n"
+       << "/bin/rm -rf '/Applications/NeoRoute VPN.app'\n"
+       << "/usr/bin/ditto \"$MNT/NeoRoute VPN.app\" '/Applications/NeoRoute VPN.app'\n"
+       << "if [ -f \"$MNT/NeoRoute Helper.pkg\" ]; then /usr/sbin/installer -pkg \"$MNT/NeoRoute Helper.pkg\" -target / ; fi\n"
+       << "/usr/bin/xattr -cr '/Applications/NeoRoute VPN.app' 2>/dev/null || true\n"
+       << "/usr/sbin/chown -R root:wheel '/Applications/NeoRoute VPN.app'\n"
+       << "/usr/bin/hdiutil detach \"$MNT\" >/dev/null 2>&1 || true\n"
+       << "/usr/bin/open -a '/Applications/NeoRoute VPN.app'\n"
+       << "/bin/rm -f \"" << dmgEsc << "\" \"$0\"\n";
+    f.close();
+    QFile::setPermissions(sh, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    *scriptPath = sh;
+    return true;
+#endif
+}
+

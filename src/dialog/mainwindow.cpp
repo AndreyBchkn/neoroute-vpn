@@ -496,14 +496,17 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
                 box.setWindowTitle(T("Обновления"));
                 box.setText(T("Доступна версия %1 (у вас %2).")
                                 .arg(version, QStringLiteral(PROJECT_VERSION)));
-                box.setInformativeText(T("Открыть страницу загрузки?"));
-                QPushButton* download = box.addButton(T("Скачать"), QMessageBox::AcceptRole);
+                box.setInformativeText(T("Установить сейчас? Программа закроется, "
+                                         "установит обновление и запустится снова."));
+                QPushButton* installNow = box.addButton(T("Установить"), QMessageBox::AcceptRole);
+                QPushButton* openPage = box.addButton(T("Страница релиза"), QMessageBox::ActionRole);
                 box.addButton(T("Позже"), QMessageBox::RejectRole);
                 box.exec();
-                if (box.clickedButton() == download) {
-                    const QUrl target = page.isValid() ? page : file;
-                    if (target.isValid())
-                        QDesktopServices::openUrl(target);
+                if (box.clickedButton() == installNow && file.isValid()) {
+                    if (statusDetail) statusDetail->setText(T("Скачиваем обновление…"));
+                    m_updater->installUpdate(file);
+                } else if (box.clickedButton() == openPage) {
+                    if (page.isValid()) QDesktopServices::openUrl(page);
                 }
             } else {
                 Logger::instance().addMessage(T("Обновлений нет (версия %1 — последняя)")
@@ -514,6 +517,23 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
                 if (statusDetail && m_manualUpdateCheck == false) statusDetail->clear();
             }
         });
+    connect(m_updater, &Updater::downloadProgress, this,
+        [this](qint64 received, qint64 total) {
+            if (!statusDetail || total <= 0) return;
+            statusDetail->setText(T("Скачиваем обновление: %1%")
+                                      .arg(static_cast<int>(received * 100 / total)));
+        });
+    connect(m_updater, &Updater::installStarted, this, [this]() {
+        Logger::instance().addMessage(QStringLiteral("UPDATE: installer started, quitting"));
+        /* Закрываемся штатно: маршруты и DNS снимаются, установщик ставит
+         * новую версию и запускает её заново. */
+        requestQuit();
+    });
+    connect(m_updater, &Updater::installFailed, this, [this](const QString& error) {
+        Logger::instance().addMessage(T("Не удалось установить обновление: %1").arg(error));
+        QMessageBox::warning(this, T("Обновления"),
+            T("Не удалось установить обновление: %1").arg(error));
+    });
     /* Тихая проверка через 5 секунд после запуска, чтобы не мешать подключению. */
     QTimer::singleShot(5000, this, [this]() { if (m_updater) m_updater->check(); });
 
@@ -3013,6 +3033,7 @@ void MainWindow::retranslateCustomTexts()
     /* Меню и действия: переводим по сохранённым исходным подписям. */
     if (actionHelp) actionHelp->setText(T("Справка"));
     if (actionAutostart) actionAutostart->setText(T("Запускать при входе в систему"));
+    if (actionCheckUpdates) actionCheckUpdates->setText(T("Проверить обновления…"));
     if (actionConnectOnStart) actionConnectOnStart->setText(T("Подключаться при запуске"));
     if (actionUpdateCatalog) actionUpdateCatalog->setText(T("Обновить каталог RockBlack…"));
     if (actionRestartRouting) actionRestartRouting->setText(T("Перезапустить маршрутизацию"));
