@@ -181,10 +181,8 @@ void Updater::onDownloadFinished()
     /* Запускаем сценарий отдельно от программы: она сейчас закроется, а
      * сценарий должен пережить её и поставить новую версию. */
 #ifdef Q_OS_WIN
-    const QString runner = QStringLiteral("cmd.exe");
-    const QStringList runnerArgs{ QStringLiteral("/c"), QStringLiteral("start"),
-                                  QStringLiteral(""), QStringLiteral("/min"),
-                                  QDir::toNativeSeparators(script) };
+    const QString runner = QStringLiteral("wscript.exe");
+    const QStringList runnerArgs{ QDir::toNativeSeparators(script) };
 #else
     const QString runner = QStringLiteral("/usr/bin/osascript");
     const QStringList runnerArgs{ QStringLiteral("-e"),
@@ -203,9 +201,12 @@ bool Updater::writeInstallScript(const QString& installerPath, QString* scriptPa
     Q_UNUSED(scriptPath);
 #ifdef Q_OS_WIN
     /* Windows: ждём закрытия программы, ставим молча, запускаем снова.
-     * Установщик требует прав администратора — Windows покажет UAC. */
+     * Запуск идёт через VBS-обёртку со скрытым окном — консоль не появляется
+     * и ничего не остаётся висеть после установки. */
     const QString appExe = QCoreApplication::applicationFilePath();
-    const QString bat = QFileInfo(installerPath).absolutePath() + QStringLiteral("/install.cmd");
+    const QString dir = QFileInfo(installerPath).absolutePath();
+    const QString bat = dir + QStringLiteral("/install.cmd");
+    const QString vbs = dir + QStringLiteral("/install.vbs");
     QFile f(bat);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         *error = f.errorString();
@@ -215,11 +216,28 @@ bool Updater::writeInstallScript(const QString& installerPath, QString* scriptPa
     ts << "@echo off\r\n"
        << "timeout /t 3 /nobreak >nul\r\n"
        << "\"" << QDir::toNativeSeparators(installerPath) << "\" /S\r\n"
-       << "start \"\" \"" << QDir::toNativeSeparators(appExe) << "\"\r\n"
-       << "del \"%~dp0setup.exe\" >nul 2>&1\r\n"
-       << "del \"%~f0\" >nul 2>&1\r\n";
+       << "start \"\" \"" << QDir::toNativeSeparators(appExe) << "\"\r\n";
     f.close();
-    *scriptPath = bat;
+
+    QFile v(vbs);
+    if (!v.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
+        *error = v.errorString();
+        return false;
+    }
+    const QString nativeBat = QDir::toNativeSeparators(bat);
+    const QString nativeInstaller = QDir::toNativeSeparators(installerPath);
+    QTextStream vs(&v);
+    vs << QStringLiteral(
+              "Set sh = CreateObject(\"WScript.Shell\")\n"
+              "sh.Run \"cmd /c \"\"%1\"\"\", 0, True\n"
+              "Set fso = CreateObject(\"Scripting.FileSystemObject\")\n"
+              "On Error Resume Next\n"
+              "fso.DeleteFile \"%2\", True\n"
+              "fso.DeleteFile \"%1\", True\n"
+              "fso.DeleteFile WScript.ScriptFullName, True\n")
+              .arg(nativeBat, nativeInstaller);
+    v.close();
+    *scriptPath = vbs;
     return true;
 #else
     /* macOS: монтируем DMG, заменяем приложение, ставим хелпер, запускаем.
