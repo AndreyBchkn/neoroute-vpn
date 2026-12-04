@@ -200,6 +200,7 @@ private:
     class Updater* m_updater = nullptr;
     bool m_updateNoticeShown = false;
     bool m_manualUpdateCheck = false;
+    bool dnsRestoreWarningShown = false;
     class QToolButton* m_detailsButton = nullptr;
     QHash<QString, QString> m_originalActionTexts;
     bool helperRestartRequested = false;

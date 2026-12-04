@@ -2814,14 +2814,23 @@ void MainWindow::apply_doh_dns(bool enable)
             if (!dnsWanted && dnsRestoreNeeded) apply_doh_dns(false);
         } else {
             dnsApplied = false;
-            dnsCleanupFailed = !ok || dnsRestoreNeeded;
-            if (!dnsCleanupFailed) {
+            /* DNS мог изменить кто-то другой — тогда скрипт никого не трогает и
+             * возвращает DEFERRED. Это не сбой: молчим и повторим позже, иначе
+             * предупреждение показывалось при каждом подключении. */
+            const bool deferred = detail.startsWith(QStringLiteral("DEFERRED"), Qt::CaseInsensitive);
+            dnsCleanupFailed = (!ok || dnsRestoreNeeded) && !deferred;
+            if (deferred) {
+                Logger::instance().addMessage(T("Восстановление DNS отложено: %1").arg(detail));
+            } else if (!dnsCleanupFailed) {
                 report(T("Исходные настройки DNS восстановлены или не менялись."));
-            } else {
+            } else if (!dnsRestoreWarningShown) {
+                dnsRestoreWarningShown = true;
                 report(T("Восстановление DNS не подтверждено: %1. Подробности в журнале; исходное состояние сохранено для повторной попытки.")
                     .arg(detail.isEmpty() ? T("ошибка запуска или проверки") : detail));
                 if (statusDetail) statusDetail->setText(systemDnsStatus);
                 pendingReconnect.clear();
+            } else {
+                Logger::instance().addMessage(T("Восстановление DNS не подтверждено: %1").arg(detail));
             }
             if (dnsWanted && !dnsCleanupFailed) apply_doh_dns(true);
         }
