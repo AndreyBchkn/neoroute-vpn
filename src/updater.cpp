@@ -214,7 +214,9 @@ bool Updater::writeInstallScript(const QString& installerPath, QString* scriptPa
     }
     QTextStream ts(&f);
     ts << "@echo off\r\n"
-       << "timeout /t 3 /nobreak >nul\r\n"
+       << "timeout /t 2 /nobreak >nul\r\n"
+       << "taskkill /IM NeoRouteVPN.exe /F >nul 2>&1\r\n"
+       << "timeout /t 1 /nobreak >nul\r\n"
        << "\"" << QDir::toNativeSeparators(installerPath) << "\" /S\r\n"
        << "start \"\" \"" << QDir::toNativeSeparators(appExe) << "\"\r\n";
     f.close();

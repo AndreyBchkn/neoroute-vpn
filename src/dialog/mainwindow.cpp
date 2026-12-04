@@ -1134,7 +1134,10 @@ void MainWindow::completeDisconnect()
     if (!workerDone || dns_helper) return;
     dnsWanted = false;
     if (systemDnsJob) return;
-    if (dnsRestoreNeeded && !dnsCleanupFailed) {
+    /* Если восстановление уже отложено (DNS изменила другая программа),
+     * повторять его в этом же завершении нельзя — иначе бесконечный цикл
+     * «job → отложено → completeDisconnect → job». */
+    if (dnsRestoreNeeded && !dnsCleanupFailed && !dnsRestoreDeferred) {
         apply_doh_dns(false);
         if (systemDnsJob) return;
     }
@@ -1561,6 +1564,10 @@ void MainWindow::beginConnect()
 
 void MainWindow::requestQuit()
 {
+    /* Страховка: если штатное завершение застряло (ожидание помощника, DNS
+     * или рабочего потока), выходим принудительно. Иначе установка обновления
+     * не может заменить файлы — программа висит на «скачано 100%». */
+    QTimer::singleShot(12000, qApp, []() { qApp->quit(); });
     quitting = true;
     startup_connect = false;
     pendingReconnect.clear();
@@ -2816,6 +2823,7 @@ void MainWindow::apply_doh_dns(bool enable)
         if (applying) {
             dnsApplied = ok;
             if (ok) {
+                dnsRestoreDeferred = false;
                 report(T("DoH: настройки физического интерфейса применены и проверены."));
             } else {
                 report(T("DoH не применён: %1").arg(detail.isEmpty() ? T("ошибка запуска или проверки") : detail));
@@ -2831,6 +2839,7 @@ void MainWindow::apply_doh_dns(bool enable)
             const bool deferred = detail.startsWith(QStringLiteral("DEFERRED"), Qt::CaseInsensitive);
             dnsCleanupFailed = (!ok || dnsRestoreNeeded) && !deferred;
             if (deferred) {
+                dnsRestoreDeferred = true;
                 Logger::instance().addMessage(T("Восстановление DNS отложено: %1").arg(detail));
             } else if (!dnsCleanupFailed) {
                 report(T("Исходные настройки DNS восстановлены или не менялись."));
