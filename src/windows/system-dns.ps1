@@ -382,7 +382,25 @@ function Restore-OwnedDns([string]$Path) {
         return "ALREADY_RESTORED: Original IPv4 DNS configuration verified on interface $($target.Index)."
     }
     if (-not (Test-DnsState $current (Get-OwnedDnsState $entry.Applied.Servers))) {
-        throw "DNS restore skipped: IPv4 DNS on interface $($target.Index) no longer matches NeoRoute's change. Your current settings were kept. Review the original saved configuration in '$Path' before resolving the conflict manually."
+        # Набор серверов мог измениться по причинам вне нас (DHCP, смена сети).
+        # Если наши адреса всё ещё присутствуют — возвращаем исходные настройки;
+        # если нет, значит DNS изменил кто-то другой, и мы его не трогаем.
+        $currentServers = @($current.Servers | ForEach-Object { ConvertTo-ExactIPv4 $_ })
+        $ours = @($entry.Applied.Servers | ForEach-Object { ConvertTo-ExactIPv4 $_ })
+        $stillOurs = $false
+        foreach ($address in $ours) {
+            if ($currentServers -contains $address) { $stillOurs = $true; break }
+        }
+        if (-not $stillOurs) {
+            # Если изначально был DHCP (Automatic) и наших адресов больше нет,
+            # значит система уже вернулась к автоматическим настройкам — журнал
+            # закрываем, иначе он навсегда блокирует применение DoH.
+            if ($entry.Original.Mode -ceq 'Automatic') {
+                [IO.File]::Delete($Path)
+                return "ALREADY_RESTORED: Interface $($target.Index) is back on automatic IPv4 DNS."
+            }
+            return "DEFERRED: IPv4 DNS on interface $($target.Index) was changed by another program; nothing restored."
+        }
     }
     Set-AdapterDns $target $entry.Original.Servers
     if (-not (Test-DnsState (Read-AdapterDns $target) $entry.Original)) {

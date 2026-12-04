@@ -274,12 +274,28 @@ private:
         const bool profileName = eligible(name);
         const uint16_t type = qtype(query);
         if (!profileName) {
-            // Не наш домен: обычный DNS провайдера, без установки маршрутов.
-            if (options_.directUpstreams.empty()) return nodata(query, 2);
-            const auto reply = exchange(Transport::udp, query, options_.directUpstreams);
-            if (reply) return *reply;
-            const auto tcpReply = exchange(Transport::tcp, query, options_.directUpstreams);
-            if (tcpReply) return *tcpReply;
+            // Не наш домен: спрашиваем DNS провайдера, без установки маршрутов.
+            if (!options_.directUpstreams.empty()) {
+                const auto reply = exchange(Transport::udp, query, options_.directUpstreams);
+                if (reply) {
+                    /* Ответ «имени нет» у провайдера часто означает фильтрацию,
+                     * а не отсутствие домена. Переспрашиваем через туннель
+                     * (Google DNS): так открываются заблокированные имена,
+                     * которых нет в правилах профиля. */
+                    const uint8_t rcode = reply->size() > 3 ? uint8_t((*reply)[3] & 0x0F) : 3;
+                    if (rcode != 3) return *reply;
+                }
+                if (!reply) {
+                    const auto tcpReply = exchange(Transport::tcp, query, options_.directUpstreams);
+                    if (tcpReply && tcpReply->size() > 3 && (uint8_t((*tcpReply)[3]) & 0x0F) != 3)
+                        return *tcpReply;
+                }
+            }
+            // Провайдер не дал ответа или сказал «нет» — пробуем через туннель.
+            const auto tunnelReply = exchange(Transport::udp, query, options_.upstreams);
+            if (tunnelReply) return *tunnelReply;
+            const auto tunnelTcp = exchange(Transport::tcp, query, options_.upstreams);
+            if (tunnelTcp) return *tunnelTcp;
             return nodata(query, 2);
         }
         if (type != 1) return nodata(query, 0); // AAAA/HTTPS — без адресов
