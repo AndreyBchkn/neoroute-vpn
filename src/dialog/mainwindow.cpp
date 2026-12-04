@@ -534,6 +534,17 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
         QMessageBox::warning(this, T("Обновления"),
             T("Не удалось установить обновление: %1").arg(error));
     });
+#ifdef Q_OS_MACOS
+    /* При старте гасим осиротевшие сессии openconnect от прошлых запусков и
+     * прежних версий: иначе сервер видит несколько сессий под одним
+     * сертификатом и отклоняет новую («Cookie is not acceptable»). */
+    QTimer::singleShot(800, this, [this]() {
+        const QString reply = helperVpnRequest({ QStringLiteral("CLEANUP_VPN") });
+        const QString trimmed = reply.trimmed();
+        if (!trimmed.isEmpty())
+            Logger::instance().addMessage(T("Уборка прежних сессий: %1").arg(trimmed));
+    });
+#endif
     /* Тихая проверка через 5 секунд после запуска, чтобы не мешать подключению. */
     QTimer::singleShot(5000, this, [this]() { if (m_updater) m_updater->check(); });
 

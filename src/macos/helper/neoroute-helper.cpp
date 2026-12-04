@@ -741,6 +741,50 @@ void vpnStatus(int client, const std::string& session)
     dprintf(client, "VPN_STATUS %s %d\n", alive ? "running" : "stopped", (int)pid);
 }
 
+
+/* CLEANUP_VPN: гасит осиротевшие процессы openconnect, запущенные нашими
+ * скриптами (в том числе от прежних версий). Активная сессия этого хелпера
+ * (его прямой потомок) не трогается. */
+void cleanupStaleVpn(int client)
+{
+    const std::string staged = "/Library/PrivilegedHelperTools/ru.neoroute.vpn.vpnc-script.sh";
+    const std::string legacy = "ru.topstudia.neoroute.vpnc-script.sh";
+    std::vector<pid_t> victims;
+    FILE* p = ::popen("/usr/bin/pgrep -fl openconnect 2>/dev/null", "r");
+    if (p) {
+        char buf[4096];
+        while (std::fgets(buf, sizeof(buf), p)) {
+            const std::string line(buf);
+            const size_t sp = line.find(' ');
+            if (sp == std::string::npos) continue;
+            const pid_t pid = static_cast<pid_t>(std::atoi(line.substr(0, sp).c_str()));
+            if (pid <= 0) continue;
+            if (line.find(staged) == std::string::npos && line.find(legacy) == std::string::npos)
+                continue;
+            /* Пропускаем свои прямые потомки — это активная сессия. */
+            bool ours = false;
+            FILE* ps = ::popen(("/bin/ps -o ppid= -p " + std::to_string(pid)).c_str(), "r");
+            if (ps) {
+                char pbuf[64] = {0};
+                if (std::fgets(pbuf, sizeof(pbuf), ps)) {
+                    const int ppid = std::atoi(pbuf);
+                    ours = (ppid == static_cast<int>(::getpid()));
+                }
+                ::pclose(ps);
+            }
+            if (!ours) victims.push_back(pid);
+        }
+        ::pclose(p);
+    }
+    for (pid_t pid : victims) ::kill(pid, SIGTERM);
+    if (!victims.empty()) ::usleep(300000);
+    for (pid_t pid : victims) {
+        if (::kill(pid, 0) == 0) ::kill(pid, SIGKILL);
+    }
+    ::syslog(LOG_INFO, "CLEANUP_VPN killed=%d", static_cast<int>(victims.size()));
+    dprintf(client, "CLEANED %d\n", static_cast<int>(victims.size()));
+}
+
 void handleClient(int client)
 {
     // uid клиента — для журнала.
@@ -767,6 +811,10 @@ void handleClient(int client)
     if (hello == "STOP_VPN") {
         const std::string session = readLine(client, buffer);
         stopVpn(client, session);
+        return;
+    }
+    if (hello == "CLEANUP_VPN") {
+        cleanupStaleVpn(client);
         return;
     }
     if (hello == "VPN_STATUS") {
