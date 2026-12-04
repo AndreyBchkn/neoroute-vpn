@@ -365,6 +365,10 @@
         <translation>استيراد ملف Cisco…</translation>
     </message>
     <message>
+        <source>Позже</source>
+        <translation>لاحقاً</translation>
+    </message>
+    <message>
         <source>По языку системы</source>
         <translation>لغة النظام</translation>
     </message>
@@ -451,10 +455,6 @@
     <message>
         <source>Переподключить</source>
         <translation>إعادة الاتصال</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>لاحقاً</translation>
     </message>
     <message>
         <source>Удалить профиль</source>

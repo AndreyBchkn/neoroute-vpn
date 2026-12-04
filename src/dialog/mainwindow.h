@@ -196,6 +196,10 @@ private:
     void applyPendingLanguage();
     void pollPendingLanguage(int attempt = 0);
     class QAction* m_systemLanguageAction = nullptr;
+    class QAction* actionCheckUpdates = nullptr;
+    class Updater* m_updater = nullptr;
+    bool m_updateNoticeShown = false;
+    bool m_manualUpdateCheck = false;
     class QToolButton* m_detailsButton = nullptr;
     QHash<QString, QString> m_originalActionTexts;
     bool helperRestartRequested = false;

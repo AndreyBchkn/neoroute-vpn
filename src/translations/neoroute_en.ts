@@ -690,6 +690,54 @@ The default timeout is 300 seconds, which means openconnect can recover the VPN 
         <translation>Help</translation>
     </message>
     <message>
+        <source>Проверить обновления…</source>
+        <translation>Check for updates…</translation>
+    </message>
+    <message>
+        <source>Проверяем обновления…</source>
+        <translation>Checking for updates…</translation>
+    </message>
+    <message>
+        <source>Проверка обновлений: %1</source>
+        <translation>Update check: %1</translation>
+    </message>
+    <message>
+        <source>Обновления</source>
+        <translation>Updates</translation>
+    </message>
+    <message>
+        <source>Не удалось проверить обновления: %1</source>
+        <translation>Could not check for updates: %1</translation>
+    </message>
+    <message>
+        <source>Доступна новая версия: %1</source>
+        <translation>New version available: %1</translation>
+    </message>
+    <message>
+        <source>Доступна версия %1 (у вас %2).</source>
+        <translation>Version %1 is available (you have %2).</translation>
+    </message>
+    <message>
+        <source>Открыть страницу загрузки?</source>
+        <translation>Open the download page?</translation>
+    </message>
+    <message>
+        <source>Скачать</source>
+        <translation>Download</translation>
+    </message>
+    <message>
+        <source>Позже</source>
+        <translation>Later</translation>
+    </message>
+    <message>
+        <source>Обновлений нет (версия %1 — последняя)</source>
+        <translation>No updates (version %1 is the latest)</translation>
+    </message>
+    <message>
+        <source>Установлена последняя версия: %1</source>
+        <translation>You have the latest version: %1</translation>
+    </message>
+    <message>
         <source>Запускать при входе в систему</source>
         <translation>Launch at system logon</translation>
     </message>
@@ -724,10 +772,6 @@ The default timeout is 300 seconds, which means openconnect can recover the VPN 
     <message>
         <source>Язык</source>
         <translation>Language</translation>
-    </message>
-    <message>
-        <source>Язык интерфейса: %1</source>
-        <translation>Interface language: %1</translation>
     </message>
     <message>
         <source>По языку системы</source>
@@ -970,10 +1014,6 @@ The default timeout is 300 seconds, which means openconnect can recover the VPN 
     <message>
         <source>Переподключить</source>
         <translation>Reconnect</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>Later</translation>
     </message>
     <message>
         <source>Экспорт профиля</source>
@@ -1331,6 +1371,10 @@ The default timeout is 300 seconds, which means openconnect can recover the VPN 
 
 Это маршруты IP, полученных системным DNS. Для запроса из браузера можно проверить его фактический IP отдельно.</source>
         <translation>  These are routes for the IPs obtained via system DNS. For a browser request you can check its actual IP separately.</translation>
+    </message>
+    <message>
+        <source>Язык интерфейса: %1</source>
+        <translation>Interface language: %1</translation>
     </message>
     <message>
         <source>&amp;Файл</source>

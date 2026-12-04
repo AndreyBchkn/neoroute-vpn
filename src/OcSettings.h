@@ -12,7 +12,7 @@ class OcSettings : public QSettings {
 public:
 #ifdef Q_OS_MACOS
     /* macOS: нативный plist-бэкенд делит ключи по точкам, а имена профилей
-     * содержат домены с точками (server:vpn.example.com). INI-формат хранит
+     * содержат домены с точками (server:oc.topstudia.ru). INI-формат хранит
      * пути по '/' — имена профилей остаются целыми. */
     OcSettings() : QSettings(QSettings::IniFormat, QSettings::UserScope,
         QStringLiteral("NeoRoute"), QStringLiteral("NeoRoute VPN")) { }

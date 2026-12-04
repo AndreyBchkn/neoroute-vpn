@@ -690,6 +690,54 @@ Le délai par défaut est de 300 secondes : openconnect peut rétablir la connex
         <translation>Aide</translation>
     </message>
     <message>
+        <source>Проверить обновления…</source>
+        <translation>Rechercher des mises à jour…</translation>
+    </message>
+    <message>
+        <source>Проверяем обновления…</source>
+        <translation>Recherche de mises à jour…</translation>
+    </message>
+    <message>
+        <source>Проверка обновлений: %1</source>
+        <translation>Vérification des mises à jour : %1</translation>
+    </message>
+    <message>
+        <source>Обновления</source>
+        <translation>Mises à jour</translation>
+    </message>
+    <message>
+        <source>Не удалось проверить обновления: %1</source>
+        <translation>Impossible de vérifier les mises à jour : %1</translation>
+    </message>
+    <message>
+        <source>Доступна новая версия: %1</source>
+        <translation>Nouvelle version disponible : %1</translation>
+    </message>
+    <message>
+        <source>Доступна версия %1 (у вас %2).</source>
+        <translation>La version %1 est disponible (vous avez la %2).</translation>
+    </message>
+    <message>
+        <source>Открыть страницу загрузки?</source>
+        <translation>Ouvrir la page de téléchargement ?</translation>
+    </message>
+    <message>
+        <source>Скачать</source>
+        <translation>Télécharger</translation>
+    </message>
+    <message>
+        <source>Позже</source>
+        <translation>Plus tard</translation>
+    </message>
+    <message>
+        <source>Обновлений нет (версия %1 — последняя)</source>
+        <translation>Aucune mise à jour (la version %1 est la plus récente)</translation>
+    </message>
+    <message>
+        <source>Установлена последняя версия: %1</source>
+        <translation>Vous avez la dernière version : %1</translation>
+    </message>
+    <message>
         <source>Запускать при входе в систему</source>
         <translation>Lancer à l'ouverture de session</translation>
     </message>
@@ -724,10 +772,6 @@ Le délai par défaut est de 300 secondes : openconnect peut rétablir la connex
     <message>
         <source>Язык</source>
         <translation>Langue</translation>
-    </message>
-    <message>
-        <source>Язык интерфейса: %1</source>
-        <translation>Langue de l'interface : %1</translation>
     </message>
     <message>
         <source>По языку системы</source>
@@ -970,10 +1014,6 @@ Le délai par défaut est de 300 secondes : openconnect peut rétablir la connex
     <message>
         <source>Переподключить</source>
         <translation>Se reconnecter</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>Plus tard</translation>
     </message>
     <message>
         <source>Экспорт профиля</source>
@@ -1331,6 +1371,10 @@ Le délai par défaut est de 300 secondes : openconnect peut rétablir la connex
 
 Это маршруты IP, полученных системным DNS. Для запроса из браузера можно проверить его фактический IP отдельно.</source>
         <translation>  Ce sont les routes des IP obtenues via le DNS système. Pour une requête du navigateur, vous pouvez vérifier son IP réelle séparément.</translation>
+    </message>
+    <message>
+        <source>Язык интерфейса: %1</source>
+        <translation>Langue de l'interface : %1</translation>
     </message>
     <message>
         <source>&amp;Файл</source>

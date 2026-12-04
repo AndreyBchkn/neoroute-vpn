@@ -46,6 +46,8 @@ dialog/splitrulesdialog.h
     main.cpp
     i18n.cpp
     i18n.h
+    updater.cpp
+    updater.h
     selftest.cpp
     server_storage.cpp
 

@@ -18,6 +18,8 @@
  */
 
 #include "mainwindow.h"
+
+#include "../updater.h"
 #include "../translate.h"
 #include <QLocalSocket>
 #include "NewProfileDialog.h"
@@ -468,6 +470,53 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
     this->actionHelp->setShortcut(QKeySequence::HelpContents);
     ui->menuHelp->insertAction(ui->menuHelp->actions().isEmpty() ? nullptr : ui->menuHelp->actions().first(), this->actionHelp);
     connect(this->actionHelp, &QAction::triggered, this, &MainWindow::on_help_triggered);
+    /* Проверка обновлений: пункт меню и тихая проверка при запуске. */
+    this->actionCheckUpdates = new QAction(T("Проверить обновления…"), this);
+    ui->menuHelp->insertAction(ui->actionAbout ? ui->actionAbout : nullptr, this->actionCheckUpdates);
+    connect(this->actionCheckUpdates, &QAction::triggered, this, [this]() {
+        m_manualUpdateCheck = true;
+        if (statusDetail) statusDetail->setText(T("Проверяем обновления…"));
+        if (m_updater) m_updater->check();
+    });
+    m_updater = new Updater(this);
+    connect(m_updater, &Updater::checked, this,
+        [this](bool available, const QString& version, const QUrl& page,
+               const QUrl& file, const QString& error) {
+            const bool manual = std::exchange(m_manualUpdateCheck, false);
+            if (!error.isEmpty()) {
+                Logger::instance().addMessage(T("Проверка обновлений: %1").arg(error));
+                if (manual)
+                    QMessageBox::information(this, T("Обновления"),
+                        T("Не удалось проверить обновления: %1").arg(error));
+                return;
+            }
+            if (available) {
+                Logger::instance().addMessage(T("Доступна новая версия: %1").arg(version));
+                QMessageBox box(this);
+                box.setWindowTitle(T("Обновления"));
+                box.setText(T("Доступна версия %1 (у вас %2).")
+                                .arg(version, QStringLiteral(PROJECT_VERSION)));
+                box.setInformativeText(T("Открыть страницу загрузки?"));
+                QPushButton* download = box.addButton(T("Скачать"), QMessageBox::AcceptRole);
+                box.addButton(T("Позже"), QMessageBox::RejectRole);
+                box.exec();
+                if (box.clickedButton() == download) {
+                    const QUrl target = page.isValid() ? page : file;
+                    if (target.isValid())
+                        QDesktopServices::openUrl(target);
+                }
+            } else {
+                Logger::instance().addMessage(T("Обновлений нет (версия %1 — последняя)")
+                                                  .arg(QStringLiteral(PROJECT_VERSION)));
+                if (manual)
+                    QMessageBox::information(this, T("Обновления"),
+                        T("Установлена последняя версия: %1").arg(QStringLiteral(PROJECT_VERSION)));
+                if (statusDetail && m_manualUpdateCheck == false) statusDetail->clear();
+            }
+        });
+    /* Тихая проверка через 5 секунд после запуска, чтобы не мешать подключению. */
+    QTimer::singleShot(5000, this, [this]() { if (m_updater) m_updater->check(); });
+
 
     this->actionAutostart = new QAction(T("Запускать при входе в систему"), this);
     this->actionAutostart->setCheckable(true);

@@ -690,6 +690,54 @@ El tiempo de espera predeterminado es de 300 segundos: openconnect puede recuper
         <translation>Ayuda</translation>
     </message>
     <message>
+        <source>Проверить обновления…</source>
+        <translation>Buscar actualizaciones…</translation>
+    </message>
+    <message>
+        <source>Проверяем обновления…</source>
+        <translation>Buscando actualizaciones…</translation>
+    </message>
+    <message>
+        <source>Проверка обновлений: %1</source>
+        <translation>Búsqueda de actualizaciones: %1</translation>
+    </message>
+    <message>
+        <source>Обновления</source>
+        <translation>Actualizaciones</translation>
+    </message>
+    <message>
+        <source>Не удалось проверить обновления: %1</source>
+        <translation>No se pudieron buscar actualizaciones: %1</translation>
+    </message>
+    <message>
+        <source>Доступна новая версия: %1</source>
+        <translation>Nueva versión disponible: %1</translation>
+    </message>
+    <message>
+        <source>Доступна версия %1 (у вас %2).</source>
+        <translation>La versión %1 está disponible (tiene la %2).</translation>
+    </message>
+    <message>
+        <source>Открыть страницу загрузки?</source>
+        <translation>¿Abrir la página de descarga?</translation>
+    </message>
+    <message>
+        <source>Скачать</source>
+        <translation>Descargar</translation>
+    </message>
+    <message>
+        <source>Позже</source>
+        <translation>Más tarde</translation>
+    </message>
+    <message>
+        <source>Обновлений нет (версия %1 — последняя)</source>
+        <translation>No hay actualizaciones (la versión %1 es la última)</translation>
+    </message>
+    <message>
+        <source>Установлена последняя версия: %1</source>
+        <translation>Tiene la última versión: %1</translation>
+    </message>
+    <message>
         <source>Запускать при входе в систему</source>
         <translation>Iniciar al entrar en el sistema</translation>
     </message>
@@ -724,10 +772,6 @@ El tiempo de espera predeterminado es de 300 segundos: openconnect puede recuper
     <message>
         <source>Язык</source>
         <translation>Idioma</translation>
-    </message>
-    <message>
-        <source>Язык интерфейса: %1</source>
-        <translation>Idioma de la interfaz: %1</translation>
     </message>
     <message>
         <source>По языку системы</source>
@@ -970,10 +1014,6 @@ El tiempo de espera predeterminado es de 300 segundos: openconnect puede recuper
     <message>
         <source>Переподключить</source>
         <translation>Reconectar</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>Más tarde</translation>
     </message>
     <message>
         <source>Экспорт профиля</source>
@@ -1331,6 +1371,10 @@ El tiempo de espera predeterminado es de 300 segundos: openconnect puede recuper
 
 Это маршруты IP, полученных системным DNS. Для запроса из браузера можно проверить его фактический IP отдельно.</source>
         <translation>  Estas son rutas para las IP obtenidas por el DNS del sistema. Para una petición del navegador puede comprobar su IP real por separado.</translation>
+    </message>
+    <message>
+        <source>Язык интерфейса: %1</source>
+        <translation>Idioma de la interfaz: %1</translation>
     </message>
     <message>
         <source>&amp;Файл</source>

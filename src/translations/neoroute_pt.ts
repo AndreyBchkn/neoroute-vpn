@@ -690,6 +690,54 @@ O tempo limite predefinido é de 300 segundos: o openconnect pode recuperar a li
         <translation>Ajuda</translation>
     </message>
     <message>
+        <source>Проверить обновления…</source>
+        <translation>Procurar atualizações…</translation>
+    </message>
+    <message>
+        <source>Проверяем обновления…</source>
+        <translation>A procurar atualizações…</translation>
+    </message>
+    <message>
+        <source>Проверка обновлений: %1</source>
+        <translation>Verificação de atualizações: %1</translation>
+    </message>
+    <message>
+        <source>Обновления</source>
+        <translation>Atualizações</translation>
+    </message>
+    <message>
+        <source>Не удалось проверить обновления: %1</source>
+        <translation>Não foi possível verificar atualizações: %1</translation>
+    </message>
+    <message>
+        <source>Доступна новая версия: %1</source>
+        <translation>Nova versão disponível: %1</translation>
+    </message>
+    <message>
+        <source>Доступна версия %1 (у вас %2).</source>
+        <translation>A versão %1 está disponível (tem a %2).</translation>
+    </message>
+    <message>
+        <source>Открыть страницу загрузки?</source>
+        <translation>Abrir a página de transferência?</translation>
+    </message>
+    <message>
+        <source>Скачать</source>
+        <translation>Transferir</translation>
+    </message>
+    <message>
+        <source>Позже</source>
+        <translation>Mais tarde</translation>
+    </message>
+    <message>
+        <source>Обновлений нет (версия %1 — последняя)</source>
+        <translation>Sem atualizações (a versão %1 é a mais recente)</translation>
+    </message>
+    <message>
+        <source>Установлена последняя версия: %1</source>
+        <translation>Tem a versão mais recente: %1</translation>
+    </message>
+    <message>
         <source>Запускать при входе в систему</source>
         <translation>Iniciar ao entrar no sistema</translation>
     </message>
@@ -724,10 +772,6 @@ O tempo limite predefinido é de 300 segundos: o openconnect pode recuperar a li
     <message>
         <source>Язык</source>
         <translation>Idioma</translation>
-    </message>
-    <message>
-        <source>Язык интерфейса: %1</source>
-        <translation>Idioma da interface: %1</translation>
     </message>
     <message>
         <source>По языку системы</source>
@@ -970,10 +1014,6 @@ O tempo limite predefinido é de 300 segundos: o openconnect pode recuperar a li
     <message>
         <source>Переподключить</source>
         <translation>Voltar a ligar</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>Mais tarde</translation>
     </message>
     <message>
         <source>Экспорт профиля</source>
@@ -1331,6 +1371,10 @@ O tempo limite predefinido é de 300 segundos: o openconnect pode recuperar a li
 
 Это маршруты IP, полученных системным DNS. Для запроса из браузера можно проверить его фактический IP отдельно.</source>
         <translation>  Estas são rotas para os IP obtidos pelo DNS do sistema. Para um pedido do navegador pode verificar o IP real em separado.</translation>
+    </message>
+    <message>
+        <source>Язык интерфейса: %1</source>
+        <translation>Idioma da interface: %1</translation>
     </message>
     <message>
         <source>&amp;Файл</source>

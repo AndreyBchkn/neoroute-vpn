@@ -690,6 +690,54 @@ Der Standard-Timeout beträgt 300 Sekunden: openconnect kann die VPN-Verbindung 
         <translation>Hilfe</translation>
     </message>
     <message>
+        <source>Проверить обновления…</source>
+        <translation>Auf Aktualisierungen prüfen…</translation>
+    </message>
+    <message>
+        <source>Проверяем обновления…</source>
+        <translation>Prüfe auf Aktualisierungen…</translation>
+    </message>
+    <message>
+        <source>Проверка обновлений: %1</source>
+        <translation>Prüfung auf Aktualisierungen: %1</translation>
+    </message>
+    <message>
+        <source>Обновления</source>
+        <translation>Aktualisierungen</translation>
+    </message>
+    <message>
+        <source>Не удалось проверить обновления: %1</source>
+        <translation>Aktualisierungen konnten nicht geprüft werden: %1</translation>
+    </message>
+    <message>
+        <source>Доступна новая версия: %1</source>
+        <translation>Neue Version verfügbar: %1</translation>
+    </message>
+    <message>
+        <source>Доступна версия %1 (у вас %2).</source>
+        <translation>Version %1 ist verfügbar (Sie haben %2).</translation>
+    </message>
+    <message>
+        <source>Открыть страницу загрузки?</source>
+        <translation>Downloadseite öffnen?</translation>
+    </message>
+    <message>
+        <source>Скачать</source>
+        <translation>Herunterladen</translation>
+    </message>
+    <message>
+        <source>Позже</source>
+        <translation>Später</translation>
+    </message>
+    <message>
+        <source>Обновлений нет (версия %1 — последняя)</source>
+        <translation>Keine Aktualisierungen (Version %1 ist die neueste)</translation>
+    </message>
+    <message>
+        <source>Установлена последняя версия: %1</source>
+        <translation>Sie haben die neueste Version: %1</translation>
+    </message>
+    <message>
         <source>Запускать при входе в систему</source>
         <translation>Beim Anmelden starten</translation>
     </message>
@@ -724,10 +772,6 @@ Der Standard-Timeout beträgt 300 Sekunden: openconnect kann die VPN-Verbindung 
     <message>
         <source>Язык</source>
         <translation>Sprache</translation>
-    </message>
-    <message>
-        <source>Язык интерфейса: %1</source>
-        <translation>Sprache der Oberfläche: %1</translation>
     </message>
     <message>
         <source>По языку системы</source>
@@ -970,10 +1014,6 @@ Der Standard-Timeout beträgt 300 Sekunden: openconnect kann die VPN-Verbindung 
     <message>
         <source>Переподключить</source>
         <translation>Neu verbinden</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>Später</translation>
     </message>
     <message>
         <source>Экспорт профиля</source>
@@ -1331,6 +1371,10 @@ Der Standard-Timeout beträgt 300 Sekunden: openconnect kann die VPN-Verbindung 
 
 Это маршруты IP, полученных системным DNS. Для запроса из браузера можно проверить его фактический IP отдельно.</source>
         <translation>  Dies sind Routen für die über System-DNS ermittelten IPs. Bei einer Browser-Anfrage können Sie deren tatsächliche IP separat prüfen.</translation>
+    </message>
+    <message>
+        <source>Язык интерфейса: %1</source>
+        <translation>Sprache der Oberfläche: %1</translation>
     </message>
     <message>
         <source>&amp;Файл</source>

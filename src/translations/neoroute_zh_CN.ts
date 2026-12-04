@@ -365,6 +365,10 @@
         <translation>导入 Cisco 配置文件…</translation>
     </message>
     <message>
+        <source>Позже</source>
+        <translation>稍后</translation>
+    </message>
+    <message>
         <source>По языку системы</source>
         <translation>系统语言</translation>
     </message>
@@ -451,10 +455,6 @@
     <message>
         <source>Переподключить</source>
         <translation>重新连接</translation>
-    </message>
-    <message>
-        <source>Позже</source>
-        <translation>稍后</translation>
     </message>
     <message>
         <source>Удалить профиль</source>
