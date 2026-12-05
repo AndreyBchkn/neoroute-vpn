@@ -129,6 +129,7 @@ static QPixmap make_status_badge(const QColor& color, qreal scale = 1.0)
 #include <QVBoxLayout>
 #include <QGridLayout>
 #include "splitrules.h"
+#include "splitrulesdialog.h"
 #include "cisco_discovery.h"
 #include "../i18n.h"
 #include <QTimer>
@@ -940,6 +941,37 @@ void MainWindow::updateProfileUi()
         m_trayIconMenuConnections->setEnabled(idle && ui->serverList->count() > 0);
         m_disconnectAction->setEnabled(!quitting && (connectionState == STATUS_CONNECTED || connectionState == STATUS_CONNECTING));
     }
+}
+
+
+void MainWindow::open_tunnel_rules()
+{
+    const QString name = ui->serverList->currentText();
+    if (name.isEmpty()) {
+        QMessageBox::information(this, T("Правила туннеля"),
+                                 T("Сначала выберите профиль сервера."));
+        return;
+    }
+    OcSettings settings;
+    SplitRulesDialog dlg(settings.value(profileKey(name, QStringLiteral("split-mode")), 0).toInt(),
+                         settings.value(profileKey(name, QStringLiteral("split-nets"))).toString(),
+                         settings.value(profileKey(name, QStringLiteral("split-domains"))).toString(),
+                         settings.value(profileKey(name, QStringLiteral("split-watch-dns")), false).toBool(),
+                         settings.value(profileKey(name, QStringLiteral("split-list-urls"))).toString(),
+                         settings.value(profileKey(name, QStringLiteral("split-lists-auto")), false).toBool(),
+                         this);
+    if (dlg.exec() != QDialog::Accepted) return;
+    settings.setValue(profileKey(name, QStringLiteral("split-mode")), dlg.get_mode());
+    settings.setValue(profileKey(name, QStringLiteral("split-nets")), dlg.get_nets());
+    settings.setValue(profileKey(name, QStringLiteral("split-domains")), dlg.get_domains());
+    settings.setValue(profileKey(name, QStringLiteral("split-watch-dns")), dlg.get_watch_dns());
+    settings.setValue(profileKey(name, QStringLiteral("split-list-urls")), dlg.get_list_urls());
+    settings.setValue(profileKey(name, QStringLiteral("split-lists-auto")), dlg.get_lists_auto());
+    settings.sync();
+    updateRoutingSummary();
+    Logger::instance().addMessage(T("Правила туннеля обновлены: %1").arg(name));
+    if (connectionState != STATUS_DISCONNECTED && statusDetail)
+        statusDetail->setText(T("Правила сохранены. Они применятся при следующем подключении."));
 }
 
 void MainWindow::updateRoutingSummary()
@@ -3320,6 +3352,7 @@ void MainWindow::retranslateCustomTexts()
     if (actionHelp) actionHelp->setText(T("Справка"));
     if (actionAutostart) actionAutostart->setText(T("Запускать при входе в систему"));
     if (actionCheckUpdates) actionCheckUpdates->setText(T("Проверить обновления…"));
+    if (splitRulesButton) splitRulesButton->setText(T("Правила…"));
     if (actionConnectOnStart) actionConnectOnStart->setText(T("Подключаться при запуске"));
     if (actionUpdateCatalog) actionUpdateCatalog->setText(T("Обновить каталог RockBlack…"));
     if (actionRestartRouting) actionRestartRouting->setText(T("Перезапустить маршрутизацию"));
@@ -3470,7 +3503,19 @@ void MainWindow::setup_modern_layout()
     routeSummary->setObjectName(QStringLiteral("splitSummary"));
     routeSummary->setWordWrap(true);
     routeSummary->setAccessibleName(T("Режим маршрутизации"));
-    hero->addWidget(routeSummary);
+    /* Кнопка открывает те же настройки правил туннеля, что и в профиле:
+     * раньше справа от строки режима было пустое место. */
+    auto* summaryRow = new QHBoxLayout();
+    summaryRow->setSpacing(8);
+    summaryRow->addWidget(routeSummary, 1);
+    splitRulesButton = new QPushButton(T("Правила…"), heroCard);
+    splitRulesButton->setObjectName(QStringLiteral("inlineButton"));
+    splitRulesButton->setCursor(Qt::PointingHandCursor);
+    splitRulesButton->setMinimumHeight(30);
+    splitRulesButton->setToolTip(T("Открыть правила туннеля для выбранного профиля"));
+    connect(splitRulesButton, &QPushButton::clicked, this, &MainWindow::open_tunnel_rules);
+    summaryRow->addWidget(splitRulesButton, 0);
+    hero->addLayout(summaryRow);
 
     auto* buttons = new QHBoxLayout();
     buttons->setSpacing(8);

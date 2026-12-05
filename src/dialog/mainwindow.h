@@ -198,6 +198,7 @@ private:
     class QAction* m_systemLanguageAction = nullptr;
     class QAction* actionCheckUpdates = nullptr;
     class Updater* m_updater = nullptr;
+    class QPushButton* splitRulesButton = nullptr;
     class QLocalServer* m_vpnControl = nullptr;
     class QLocalSocket* m_releaseSocket = nullptr;
     bool m_releaseChecked = false;
@@ -217,6 +218,7 @@ private:
     void completeDisconnect();
     void updateProfileUi();
     void updateRoutingSummary();
+    void open_tunnel_rules();
     void rememberStartupProfile();
     QString profileForStartup() const;
     void beginConnect();
