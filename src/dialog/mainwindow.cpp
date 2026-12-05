@@ -564,8 +564,31 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
      * Перезаписываем её текущим путём, но НЕ в конструкторе: модальное окно
      * до показа главного окна роняло программу. Делаем после старта цикла. */
     QTimer::singleShot(1500, this, [this]() {
-        if (this->actionAutostart && this->actionAutostart->isChecked())
+        if (this->actionAutostart && this->actionAutostart->isChecked()) {
             this->on_autostart_toggled(true);
+#ifdef Q_OS_WIN
+            /* Проверяем, не отключил ли Windows автозапуск сам (Диспетчер задач →
+             * Автозагрузка). Если отключён — включаем обратно и пишем в журнал:
+             * иначе программа не поднимается после входа в систему. */
+            const QString runKey = QStringLiteral(
+                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run");
+            QSettings run(runKey, QSettings::NativeFormat);
+            const QString command = run.value(QStringLiteral("NeoRoute VPN")).toString();
+            QSettings approved(QStringLiteral(
+                "HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\"
+                "Explorer\\StartupApproved\\Run"), QSettings::NativeFormat);
+            QByteArray state = approved.value(QStringLiteral("NeoRoute VPN")).toByteArray();
+            Logger::instance().addMessage(T("Автозапуск: %1").arg(
+                command.isEmpty() ? T("запись отсутствует") : command));
+            if (!state.isEmpty() && state.size() >= 1 && state.at(0) == char(0x03)) {
+                QByteArray fixed(12, 0);
+                fixed[0] = char(0x02);
+                approved.setValue(QStringLiteral("NeoRoute VPN"), fixed);
+                approved.sync();
+                Logger::instance().addMessage(T("Автозапуск был отключён Windows — включён заново"));
+            }
+#endif
+        }
     });
 
     this->actionConnectOnStart = new QAction(T("Подключаться при запуске"), this);
@@ -2743,6 +2766,48 @@ QString MainWindow::writeHelperWrapper(const QString& path, const QString& sessi
         QFile::ExeOwner | QFile::ReadOwner | QFile::WriteOwner |
         QFile::ExeGroup | QFile::ReadGroup | QFile::ExeOther | QFile::ReadOther);
     return path;
+}
+
+
+/* Синхронное восстановление DNS. Вызывается при завершении сеанса Windows
+ * и при старте, если предыдущая сессия не успела вернуть настройки: иначе
+ * машина загружается с DNS 127.0.0.1 без работающего резолвера и остаётся
+ * без интернета. */
+bool MainWindow::emergencyDnsRestore()
+{
+#ifdef Q_OS_WIN
+    const QString journal = dnsJournalPath();
+    if (journal.isEmpty() || !QFileInfo::exists(journal)) return true;
+    const QString script = QDir(QCoreApplication::applicationDirPath())
+                               .filePath(QStringLiteral("system-dns.ps1"));
+    if (!QFileInfo::exists(script)) return false;
+    /* Локальный резолвер держит 53-й порт — освобождаем, иначе скрипт не сможет
+     * проверить, что настройки вернулись. */
+    stopSplitDns();
+    const QString powershell = QDir(QStandardPaths::writableLocation(
+                                        QStandardPaths::ApplicationsLocation))
+                                   .filePath(QStringLiteral("../System32/WindowsPowerShell/v1.0/powershell.exe"));
+    QProcess proc;
+    proc.setProcessChannelMode(QProcess::MergedChannels);
+    proc.start(powershell,
+        { QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"),
+          QStringLiteral("-NonInteractive"), QStringLiteral("-ExecutionPolicy"),
+          QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+          QStringLiteral("-Action"), QStringLiteral("Restore"),
+          QStringLiteral("-JournalPath"), journal });
+    if (!proc.waitForStarted(3000)) {
+        Logger::instance().addMessage(T("Аварийное восстановление DNS: не удалось запустить скрипт"));
+        return false;
+    }
+    proc.waitForFinished(8000);
+    const bool sorted = !QFileInfo::exists(journal);
+    Logger::instance().addMessage(sorted
+        ? T("Аварийное восстановление DNS: настройки возвращены системе")
+        : T("Аварийное восстановление DNS: журнал сохранён для повторной попытки"));
+    return sorted;
+#else
+    return true;
+#endif
 }
 
 void MainWindow::apply_doh_dns(bool enable)

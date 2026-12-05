@@ -263,6 +263,10 @@ private:
     void rebuildWindow();
 public:
     void bringToFront();
+
+    /* Аварийное восстановление DNS перед выключением/выходом Windows
+     * и при старте, если остался незавершённый журнал. */
+    bool emergencyDnsRestore();
 private:
 public:
     void retranslateAfterLanguageChange();

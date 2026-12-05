@@ -56,6 +56,34 @@ extern "C" {
 #include <OcSettings.h>
 #include <QtSingleApplication>
 
+#ifdef Q_OS_WIN
+#include <QAbstractNativeEventFilter>
+#include <windows.h>
+
+/* Завершение сеанса Windows (выключение, перезагрузка, выход пользователя).
+ * До закрытия программы возвращаем системный DNS, иначе следующая загрузка
+ * получит DNS 127.0.0.1 без работающего резолвера — «нет интернета». */
+class SessionEndFilter : public QAbstractNativeEventFilter
+{
+public:
+    explicit SessionEndFilter(MainWindow* window) : m_window(window) {}
+    bool nativeEventFilter(const QByteArray&, void* message, qintptr*) override
+    {
+        auto* msg = static_cast<MSG*>(message);
+        if (msg && (msg->message == WM_QUERYENDSESSION || msg->message == WM_ENDSESSION)) {
+            if (!m_done) {
+                m_done = true;
+                if (m_window) m_window->emergencyDnsRestore();
+            }
+        }
+        return false;
+    }
+private:
+    MainWindow* m_window = nullptr;
+    bool m_done = false;
+};
+#endif
+
 #ifdef __MACH__
 #include <Security/Security.h>
 #include <mach-o/dyld.h>
@@ -609,6 +637,12 @@ QToolButton:hover { background: #eef2f7; }
     }
     mainWindow.setWindowTitle(QStringLiteral(APP_DISPLAY_NAME) + QLatin1String(" ") + QLatin1String(PROJECT_VERSION));
 
+#ifdef Q_OS_WIN
+    /* Самолечение: если прошлая сессия не вернула DNS — возвращаем сразу. */
+    QTimer::singleShot(0, &mainWindow, [&mainWindow]() { mainWindow.emergencyDnsRestore(); });
+    SessionEndFilter sessionEndFilter(&mainWindow);
+    app.installNativeEventFilter(&sessionEndFilter);
+#endif
     QObject::connect(&app, &QtSingleApplication::messageReceived,
         [&mainWindow](const QString& message) {
             Logger::instance().addMessage(message);
