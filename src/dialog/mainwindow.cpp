@@ -944,6 +944,33 @@ void MainWindow::updateProfileUi()
 }
 
 
+
+/* Небольшая иконка «ползунки» для кнопки правил: рисуем сами, чтобы не
+ * тащить ресурсы и корректно смотреться в светлой и тёмной теме. */
+static QIcon tunnelRulesIcon(const QWidget* w)
+{
+    const int size = 16;
+    QPixmap pm(size, size);
+    pm.fill(Qt::transparent);
+    QPainter p(&pm);
+    p.setRenderHint(QPainter::Antialiasing, true);
+    const QColor color = w ? w->palette().color(QPalette::ButtonText) : QColor(0x33, 0x33, 0x33);
+    QPen pen(color, 1.4);
+    pen.setCapStyle(Qt::RoundCap);
+    p.setPen(pen);
+    const int xs[3] = {3, 13, 3};
+    const int ys[3] = {4, 8, 12};
+    const int knob[3] = {10, 6, 9};
+    for (int i = 0; i < 3; ++i) {
+        p.drawLine(2, ys[i], 14, ys[i]);
+        p.setBrush(color);
+        p.drawEllipse(QRectF(knob[i] - 1.9, ys[i] - 1.9, 3.8, 3.8));
+    }
+    p.end();
+    Q_UNUSED(xs);
+    return QIcon(pm);
+}
+
 void MainWindow::open_tunnel_rules()
 {
     const QString name = ui->serverList->currentText();
@@ -3512,6 +3539,8 @@ void MainWindow::setup_modern_layout()
     splitRulesButton->setObjectName(QStringLiteral("inlineButton"));
     splitRulesButton->setCursor(Qt::PointingHandCursor);
     splitRulesButton->setMinimumHeight(30);
+    splitRulesButton->setIcon(tunnelRulesIcon(splitRulesButton));
+    splitRulesButton->setIconSize(QSize(16, 16));
     splitRulesButton->setToolTip(T("Открыть правила туннеля для выбранного профиля"));
     connect(splitRulesButton, &QPushButton::clicked, this, &MainWindow::open_tunnel_rules);
     summaryRow->addWidget(splitRulesButton, 0);
