@@ -568,6 +568,7 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
      * Перезаписываем её текущим путём, но НЕ в конструкторе: модальное окно
      * до показа главного окна роняло программу. Делаем после старта цикла. */
     startVpnControlChannel();
+    startupNetworkRepair();
     QTimer::singleShot(1500, this, [this]() {
         if (this->actionAutostart && this->actionAutostart->isChecked()) {
             this->on_autostart_toggled(true);
@@ -701,6 +702,11 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
     actionDiagnostics = new QAction(T("Диагностика маршрутизации…"), this);
     ui->menuSettings->insertAction(ui->menuSettings->actions().isEmpty() ? nullptr : ui->menuSettings->actions().first(), actionDiagnostics);
     connect(actionDiagnostics, &QAction::triggered, this, &MainWindow::show_route_diagnostics);
+
+    actionRestoreNetwork = new QAction(T("Восстановить сеть"), this);
+    ui->menuSettings->insertAction(ui->menuSettings->actions().isEmpty() ? nullptr : ui->menuSettings->actions().first(),
+                                   actionRestoreNetwork);
+    connect(actionRestoreNetwork, &QAction::triggered, this, &MainWindow::networkRecovery);
 
     actionOpenCatalog = new QAction(T("Открыть папку каталога"), this);
     ui->menuSettings->insertAction(ui->menuSettings->actions().isEmpty() ? nullptr : ui->menuSettings->actions().first(), actionOpenCatalog);
@@ -2855,6 +2861,86 @@ QString MainWindow::writeHelperWrapper(const QString& path, const QString& sessi
  * и при старте, если предыдущая сессия не успела вернуть настройки: иначе
  * машина загружается с DNS 127.0.0.1 без работающего резолвера и остаётся
  * без интернета. */
+
+/* Фоновая уборка при старте: PowerShell с сотнями правил NRPT работает секунды,
+ * и в потоке интерфейса это выглядело как зависание сразу после запуска. */
+void MainWindow::startupNetworkRepair()
+{
+#ifdef Q_OS_WIN
+    const QString script = QDir(QCoreApplication::applicationDirPath())
+                               .filePath(QStringLiteral("system-dns.ps1"));
+    const QString journal = dnsJournalPath();
+    const QString nrpt = nrptJournalPath();
+    const QString powershell = QDir(qEnvironmentVariable("SystemRoot")).filePath(
+        QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
+    if (!QFileInfo::exists(script)) return;
+    QThread* worker = QThread::create([script, journal, nrpt, powershell]() {
+        const auto run = [&](const QStringList& args) {
+            QProcess p;
+            p.setProcessChannelMode(QProcess::MergedChannels);
+            p.start(powershell, args);
+            if (p.waitForStarted(5000)) p.waitForFinished(30000);
+            return QString::fromLocal8Bit(p.readAll()).trimmed();
+        };
+        run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+              QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+              QStringLiteral("-Action"), QStringLiteral("NrptRestore"),
+              QStringLiteral("-JournalPath"), nrpt.isEmpty() ? journal : nrpt });
+        if (!journal.isEmpty() && QFileInfo::exists(journal))
+            run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+                  QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+                  QStringLiteral("-Action"), QStringLiteral("Restore"), QStringLiteral("-JournalPath"), journal });
+        run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"),
+              QStringLiteral("Bypass"), QStringLiteral("-Command"),
+              QStringLiteral("Get-NetAdapter | Where-Object { $_.Name -like 'oc.topstudia*' -and $_.Status -ne 'Up' } | "
+                             "ForEach-Object { try { Remove-NetAdapter -Name $_.Name -Confirm:$false -ErrorAction Stop } catch { } }") });
+        QMetaObject::invokeMethod(QCoreApplication::instance(), []() {
+            Logger::instance().addMessage(T("Уборка при старте завершена"));
+        }, Qt::QueuedConnection);
+    });
+    connect(worker, &QThread::finished, worker, &QObject::deleteLater);
+    worker->start();
+#endif
+}
+
+/* «Восстановить сеть»: одна кнопка вместо ручного удаления адаптера. */
+void MainWindow::networkRecovery()
+{
+#ifdef Q_OS_WIN
+    const QString script = QDir(QCoreApplication::applicationDirPath())
+                               .filePath(QStringLiteral("system-dns.ps1"));
+    const QString nrpt = nrptJournalPath();
+    const QString journal = dnsJournalPath();
+    const QString powershell = QDir(qEnvironmentVariable("SystemRoot")).filePath(
+        QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
+    const auto run = [&](const QStringList& args) {
+        QProcess p;
+        p.setProcessChannelMode(QProcess::MergedChannels);
+        p.start(powershell, args);
+        if (p.waitForStarted(5000)) p.waitForFinished(30000);
+        return QString::fromLocal8Bit(p.readAll()).trimmed();
+    };
+    run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-NonInteractive"),
+          QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+          QStringLiteral("-Action"), QStringLiteral("NrptRestore"),
+          QStringLiteral("-JournalPath"), nrpt.isEmpty() ? journal : nrpt });
+    run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"),
+          QStringLiteral("Bypass"), QStringLiteral("-Command"),
+          QStringLiteral("Get-NetAdapter | Where-Object { $_.Name -like 'oc.topstudia*' } | "
+                         "ForEach-Object { try { Remove-NetAdapter -Name $_.Name -Confirm:$false -ErrorAction Stop } catch { } }") });
+    run({ QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"), QStringLiteral("-ExecutionPolicy"),
+          QStringLiteral("Bypass"), QStringLiteral("-Command"),
+          QStringLiteral("Get-NetAdapter | Where-Object { $_.Status -eq 'Up' -and $_.Name -notlike 'oc.*' } | "
+                         "ForEach-Object { try { Set-DnsClientServerAddress -InterfaceAlias $_.Name "
+                         "-ResetServerAddresses -ErrorAction Stop } catch { } }") });
+    QProcess::startDetached(QStringLiteral("ipconfig"), { QStringLiteral("/flushdns") });
+    Logger::instance().addMessage(T("Восстановление сети: правила NRPT сняты, адаптеры NeoRoute убраны, DNS автоматический"));
+    QMessageBox::information(this, T("Восстановить сеть"),
+        T("Готово: правила и адаптеры NeoRoute убраны, DNS возвращён автоматическим настройкам.\n"
+          "Если соединение было активно, подключитесь заново."));
+#endif
+}
+
 bool MainWindow::emergencyDnsRestore()
 {
 #ifdef Q_OS_WIN
@@ -3384,6 +3470,7 @@ void MainWindow::retranslateCustomTexts()
     if (actionConnectOnStart) actionConnectOnStart->setText(T("Подключаться при запуске"));
     if (actionUpdateCatalog) actionUpdateCatalog->setText(T("Обновить каталог RockBlack…"));
     if (actionRestartRouting) actionRestartRouting->setText(T("Перезапустить маршрутизацию"));
+    if (actionRestoreNetwork) actionRestoreNetwork->setText(T("Восстановить сеть"));
     if (actionDiagnostics) actionDiagnostics->setText(T("Диагностика маршрутизации…"));
     if (actionOpenCatalog) actionOpenCatalog->setText(T("Открыть папку каталога"));
     if (actionExportProfile) actionExportProfile->setText(T("Экспорт профиля в файл…"));

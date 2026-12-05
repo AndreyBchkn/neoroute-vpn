@@ -639,7 +639,7 @@ QToolButton:hover { background: #eef2f7; }
 
 #ifdef Q_OS_WIN
     /* Самолечение: если прошлая сессия не вернула DNS — возвращаем сразу. */
-    QTimer::singleShot(0, &mainWindow, [&mainWindow]() { mainWindow.emergencyDnsRestore(); });
+    QTimer::singleShot(0, &mainWindow, [&mainWindow]() { mainWindow.startupNetworkRepair(); });
     SessionEndFilter sessionEndFilter(&mainWindow);
     app.installNativeEventFilter(&sessionEndFilter);
 #endif

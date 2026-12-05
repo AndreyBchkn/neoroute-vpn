@@ -224,6 +224,7 @@ private:
     /* «Восстановить сеть»: снять правила NRPT, убрать наши туннельные
      * адаптеры, вернуть DHCP-DNS и сбросить кэш. */
     void networkRecovery();
+    /* Фоновая уборка при старте: интерфейс не должен ждать PowerShell. */
     void cleanupLeftoverAdapters();
     void rememberStartupProfile();
     QString profileForStartup() const;
@@ -279,6 +280,7 @@ public:
     /* Аварийное восстановление DNS перед выключением/выходом Windows
      * и при старте, если остался незавершённый журнал. */
     bool emergencyDnsRestore();
+    void startupNetworkRepair();
 
     /* Общий канал между сессиями Windows: другая учётка просит освободить VPN,
      * мы отключаемся штатно (маршруты и DNS убираем сами) и отвечаем. */
