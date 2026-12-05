@@ -198,6 +198,9 @@ private:
     class QAction* m_systemLanguageAction = nullptr;
     class QAction* actionCheckUpdates = nullptr;
     class Updater* m_updater = nullptr;
+    class QLocalServer* m_vpnControl = nullptr;
+    class QLocalSocket* m_releaseSocket = nullptr;
+    bool m_releaseChecked = false;
     bool m_updateNoticeShown = false;
     bool m_manualUpdateCheck = false;
     bool dnsRestoreWarningShown = false;
@@ -240,6 +243,7 @@ private:
     QProcess* systemDnsJob = nullptr;
     QString systemDnsStatus;
     QString dnsJournalPath() const;
+    QString nrptJournalPath() const;
     QAction* actionDoh = nullptr;
     void show_route_diagnostics();
     void start_dns_helper();
@@ -267,6 +271,12 @@ public:
     /* Аварийное восстановление DNS перед выключением/выходом Windows
      * и при старте, если остался незавершённый журнал. */
     bool emergencyDnsRestore();
+
+    /* Общий канал между сессиями Windows: другая учётка просит освободить VPN,
+     * мы отключаемся штатно (маршруты и DNS убираем сами) и отвечаем. */
+    void startVpnControlChannel();
+    bool releaseVpnToOtherSession(int timeoutMs = 12000);
+    void takeoverVpnFromOtherSession();
 private:
 public:
     void retranslateAfterLanguageChange();

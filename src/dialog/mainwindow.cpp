@@ -133,6 +133,9 @@ static QPixmap make_status_badge(const QColor& color, qreal scale = 1.0)
 #include "../i18n.h"
 #include <QTimer>
 #include <QNetworkReply>
+#include <QLocalServer>
+#include <QElapsedTimer>
+#include <QThread>
 #include <QNetworkAccessManager>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QtNetwork/QNetworkProxy>
@@ -563,6 +566,7 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
     /* Запись автозапуска могла остаться от другой сборки (чужой путь).
      * Перезаписываем её текущим путём, но НЕ в конструкторе: модальное окно
      * до показа главного окна роняло программу. Делаем после старта цикла. */
+    startVpnControlChannel();
     QTimer::singleShot(1500, this, [this]() {
         if (this->actionAutostart && this->actionAutostart->isChecked()) {
             this->on_autostart_toggled(true);
@@ -1184,6 +1188,13 @@ void MainWindow::completeDisconnect()
         && statusDetail->text() == T("Завершаем сессию и убираем её маршруты.")) statusDetail->clear();
     const QString next = std::exchange(pendingReconnect, QString());
     changeStatus(STATUS_DISCONNECTED);
+    if (m_releaseSocket) {
+        m_releaseSocket->write("RELEASED\n");
+        m_releaseSocket->flush();
+        m_releaseSocket->disconnectFromServer();
+        m_releaseSocket->deleteLater();
+        m_releaseSocket = nullptr;
+    }
     if (quitting) {
         emit readyToShutdown();
         qApp->quit();
@@ -1215,6 +1226,12 @@ void MainWindow::beginConnect()
         return;
     }
     Logger::instance().addMessage(T("beginConnect: старт подключения"));
+    /* Если VPN держит другая сессия Windows — просим освободить его штатно,
+     * а при отсутствии ответа забираем принудительно (см. takeover). */
+    if (!m_releaseChecked) {
+        m_releaseChecked = true;
+        releaseVpnToOtherSession();
+    }
     VpnInfo* vpninfo = nullptr;
     StoredServer* ss = nullptr;
     QFuture<VpnSessionResult> future;
@@ -2420,6 +2437,12 @@ void MainWindow::on_autostart_toggled(bool enabled)
 #endif
 }
 
+QString MainWindow::nrptJournalPath() const
+{
+    const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    return dir.isEmpty() ? QString() : QDir(dir).filePath(QStringLiteral("system-dns-nrpt.json"));
+}
+
 QString MainWindow::dnsJournalPath() const
 {
     const QString dir = QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -2784,9 +2807,8 @@ bool MainWindow::emergencyDnsRestore()
     /* Локальный резолвер держит 53-й порт — освобождаем, иначе скрипт не сможет
      * проверить, что настройки вернулись. */
     stopSplitDns();
-    const QString powershell = QDir(QStandardPaths::writableLocation(
-                                        QStandardPaths::ApplicationsLocation))
-                                   .filePath(QStringLiteral("../System32/WindowsPowerShell/v1.0/powershell.exe"));
+    const QString powershell = QDir(qEnvironmentVariable("SystemRoot")).filePath(
+        QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
     QProcess proc;
     proc.setProcessChannelMode(QProcess::MergedChannels);
     proc.start(powershell,
@@ -2800,6 +2822,20 @@ bool MainWindow::emergencyDnsRestore()
         return false;
     }
     proc.waitForFinished(8000);
+    /* Правила NRPT от прошлой сессии: снимаем, чтобы не оставлять домены
+     * профиля привязанными к несуществующему резолверу. */
+    const QString nrpt = nrptJournalPath();
+    if (!nrpt.isEmpty() && QFileInfo::exists(nrpt)) {
+        QProcess nrptJob;
+        nrptJob.start(powershell,
+            { QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"),
+              QStringLiteral("-NonInteractive"), QStringLiteral("-ExecutionPolicy"),
+              QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+              QStringLiteral("-Action"), QStringLiteral("NrptRestore"),
+              QStringLiteral("-JournalPath"), nrpt });
+        nrptJob.waitForFinished(8000);
+        Logger::instance().addMessage(T("Правила NRPT прошлой сессии сняты"));
+    }
     const bool sorted = !QFileInfo::exists(journal);
     Logger::instance().addMessage(sorted
         ? T("Аварийное восстановление DNS: настройки возвращены системе")
@@ -2808,6 +2844,103 @@ bool MainWindow::emergencyDnsRestore()
 #else
     return true;
 #endif
+}
+
+
+/* ---------- Передача VPN между сессиями Windows ---------- */
+namespace {
+const char* kVpnControlName = "NeoRouteVPN.session";
+}
+
+void MainWindow::startVpnControlChannel()
+{
+    if (m_vpnControl) return;
+    m_vpnControl = new QLocalServer(this);
+    QLocalServer::removeServer(QLatin1String(kVpnControlName));
+    if (!m_vpnControl->listen(QLatin1String(kVpnControlName))) {
+        Logger::instance().addMessage(T("Канал передачи VPN недоступен: %1")
+                                          .arg(m_vpnControl->errorString()));
+        delete m_vpnControl;
+        m_vpnControl = nullptr;
+        return;
+    }
+    connect(m_vpnControl, &QLocalServer::newConnection, this, [this]() {
+        while (QLocalSocket* socket = m_vpnControl->nextPendingConnection()) {
+            socket->waitForReadyRead(2000);
+            const QByteArray request = socket->readAll().trimmed();
+            if (request != QByteArrayLiteral("RELEASE")) {
+                socket->disconnectFromServer();
+                socket->deleteLater();
+                continue;
+            }
+            Logger::instance().addMessage(T("Другая сессия запросила VPN — отключаюсь"));
+            m_releaseSocket = socket;
+            if (connectionState == STATUS_DISCONNECTED) {
+                m_releaseSocket->write("RELEASED\n");
+                m_releaseSocket->flush();
+                m_releaseSocket->disconnectFromServer();
+                m_releaseSocket = nullptr;
+            } else {
+                /* Не закрываем программу: другая учётка увидит «отключено»
+                 * и сможет подключиться снова, когда освободим VPN. */
+                disconnectSession();
+            }
+        }
+    });
+}
+
+bool MainWindow::releaseVpnToOtherSession(int timeoutMs)
+{
+    /* Если мы сами держим VPN — нечего освобождать. */
+    if (connectionState != STATUS_DISCONNECTED) return true;
+    QLocalSocket probe;
+    probe.connectToServer(QLatin1String(kVpnControlName));
+    if (!probe.waitForConnected(700)) return true; // никто не держит
+    probe.write("RELEASE\n");
+    probe.flush();
+    QElapsedTimer timer;
+    timer.start();
+    while (timer.elapsed() < timeoutMs) {
+        if (probe.waitForReadyRead(500)) {
+            const QByteArray answer = probe.readAll();
+            if (answer.contains("RELEASED")) {
+                Logger::instance().addMessage(T("VPN в другой сессии освобождён"));
+                probe.disconnectFromServer();
+                return true;
+            }
+        }
+        if (probe.state() == QLocalSocket::UnconnectedState) break;
+    }
+    probe.abort();
+    Logger::instance().addMessage(T("Другая сессия не ответила — забираю VPN принудительно"));
+    takeoverVpnFromOtherSession();
+    return true;
+}
+
+void MainWindow::takeoverVpnFromOtherSession()
+{
+    /* Резервный путь: гасим процессы программы в других сессиях, затем
+     * возвращаем системный DNS, если он остался указывать на наш резолвер. */
+    QProcess list;
+    list.start(QStringLiteral("tasklist"),
+               { QStringLiteral("/FI"), QStringLiteral("IMAGENAME eq NeoRouteVPN.exe"),
+                 QStringLiteral("/FO"), QStringLiteral("CSV"), QStringLiteral("/NH") });
+    list.waitForFinished(4000);
+    const QString output = QString::fromLocal8Bit(list.readAllStandardOutput());
+    const int selfPid = static_cast<int>(QCoreApplication::applicationPid());
+    for (const QString& line : output.split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        const QStringList fields = line.split(QStringLiteral("\",\""));
+        if (fields.size() < 2) continue;
+        QString pidText = fields.at(1);
+        const int pid = pidText.remove(QLatin1Char('"')).toInt();
+        if (pid <= 0 || pid == selfPid) continue;
+        QProcess::startDetached(QStringLiteral("taskkill"),
+                                { QStringLiteral("/PID"), QString::number(pid),
+                                  QStringLiteral("/F") });
+        Logger::instance().addMessage(T("Завершён процесс другой сессии: %1").arg(pid));
+    }
+    QThread::msleep(1500);
+    emergencyDnsRestore();
 }
 
 void MainWindow::apply_doh_dns(bool enable)
@@ -2868,11 +3001,25 @@ void MainWindow::apply_doh_dns(bool enable)
     const QString dnsProgram = QStringLiteral("/bin/bash");
     const QStringList args{dnsWrapper};
 #else
+    /* Вместо смены системного DNS адаптера ставим правила NRPT: Windows
+     * направляет в наш резолвер только домены профиля. Системный DNS остаётся
+     * провайдерским, поэтому падение программы больше не оставляет машину
+     * без интернета — перестают открываться только сайты из правил. */
+    const QString nrptJournal = nrptJournalPath();
+    QStringList domainList;
+    for (const QString& domain : routeDomains) {
+        QString base = domain.trimmed().toLower();
+        if (base.startsWith(QStringLiteral("*."))) base.remove(0, 2);
+        if (base.contains(QLatin1Char('.')) && !domainList.contains(base))
+            domainList << base;
+    }
     QStringList args{QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"),
         QStringLiteral("-NonInteractive"), QStringLiteral("-ExecutionPolicy"), QStringLiteral("Bypass"),
         QStringLiteral("-File"), QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("system-dns.ps1")),
-        QStringLiteral("-Action"), applying ? QStringLiteral("Apply") : QStringLiteral("Restore"),
-        QStringLiteral("-JournalPath"), journal};
+        QStringLiteral("-Action"), applying ? QStringLiteral("NrptApply") : QStringLiteral("NrptRestore"),
+        QStringLiteral("-JournalPath"), nrptJournal.isEmpty() ? journal : nrptJournal};
+    if (applying)
+        args << QStringLiteral("-DomainList") << domainList.join(QLatin1Char(','));
     if (applying) {
         QFile context(routeContextPath);
         QJsonObject data;

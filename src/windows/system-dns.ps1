@@ -12,12 +12,13 @@
 # interfaces and individual applications may resolve names independently).
 [CmdletBinding(PositionalBinding = $false)]
 param(
-    [ValidateSet('Apply', 'Restore')][string]$Action,
+    [ValidateSet('Apply', 'Restore', 'NrptApply', 'NrptRestore')][string]$Action,
     [string]$JournalPath,
     [uint32]$InterfaceIndex,
     [string]$InterfaceAlias,
     [string]$ExpectedNextHop,
-    [string[]]$Servers
+    [string[]]$Servers,
+    [string]$DomainList
 )
 
 # Адреса, которые ставит NeoRoute. По умолчанию Cloudflare (режим DoH),
@@ -459,9 +460,57 @@ function Apply-OwnedDns([string]$Path, [uint32]$Index, [string]$Alias, [string]$
     return "APPLIED: Cloudflare DoH configuration verified on interface $($target.Index)."
 }
 
+
+# --- NRPT: направляем в наш резолвер только домены профиля ---
+# Системный DNS адаптера при этом не меняется. Если приложение упадёт,
+# остальной интернет продолжит работать — пострадают только домены профиля.
+$script:NrptTag = 'NeoRoute VPN split DNS'
+
+function Remove-NeoRouteNrptRules {
+    Get-DnsClientNrptRule -ErrorAction SilentlyContinue |
+        Where-Object { $_.Comment -eq $script:NrptTag } |
+        ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }
+}
+
+function Invoke-NrptApply([string]$JournalPath, [string]$Domains) {
+    if (-not $Domains) { throw 'Domains are required for NrptApply.' }
+    $path = Resolve-DnsJournalPath $JournalPath
+    $namespaces = @()
+    foreach ($raw in ($Domains -split ',')) {
+        $name = $raw.Trim().TrimEnd('.').ToLowerInvariant()
+        if (-not $name -or $name -notmatch '\.') { continue }
+        # правило "*.domain" покрывает и сам домен
+        if ($name.StartsWith('*.')) { $name = $name.Substring(2) }
+        if ($namespaces -notcontains $name) { $namespaces += $name }
+    }
+    if (-not $namespaces) { throw 'No profile domains to route through the local resolver.' }
+    Remove-NeoRouteNrptRules
+    foreach ($ns in $namespaces) {
+        foreach ($pattern in @($ns, ".$ns")) {
+            Add-DnsClientNrptRule -Namespace $pattern -NameServers '127.0.0.1' `
+                -Comment $script:NrptTag -ErrorAction Stop | Out-Null
+        }
+    }
+    $record = [pscustomobject]@{ version = 1; namespaces = $namespaces }
+    $record | ConvertTo-Json -Compress | Set-Content -Path $path -Encoding UTF8 -Force
+    return "NRPT_APPLIED: $($namespaces.Count) domain(s) via 127.0.0.1"
+}
+
+function Invoke-NrptRestore([string]$JournalPath) {
+    $path = Resolve-DnsJournalPath $JournalPath
+    Remove-NeoRouteNrptRules
+    if (Test-Path $path) { Remove-Item $path -Force -ErrorAction SilentlyContinue }
+    return 'NRPT_RESTORED: NeoRoute split-DNS rules removed.'
+}
+
 function Invoke-NeoRouteSystemDns {
-    param([string]$Action, [string]$JournalPath, [uint32]$InterfaceIndex, [string]$InterfaceAlias,
+    param([string]$Action, [string]$JournalPath, [uint32]$InterfaceIndex, [string]$InterfaceAlias, [string]$DomainList,
         [string]$ExpectedNextHop)
+    if ($Action -in @('NrptApply', 'NrptRestore')) {
+        if (-not $JournalPath) { throw 'JournalPath is required.' }
+        if ($Action -ieq 'NrptApply') { return (Invoke-NrptApply $JournalPath $DomainList) }
+        return (Invoke-NrptRestore $JournalPath)
+    }
     if ($Action -notin @('Apply', 'Restore') -or -not $JournalPath) {
         throw 'Specify -Action Apply or Restore and -JournalPath <absolute persistent app-data file path>.'
     }
