@@ -286,6 +286,7 @@ public:
      * мы отключаемся штатно (маршруты и DNS убираем сами) и отвечаем. */
     void startVpnControlChannel();
     bool releaseVpnToOtherSession(int timeoutMs = 12000);
+    void beginConnectAfterRelease();
     void takeoverVpnFromOtherSession();
 private:
 public:

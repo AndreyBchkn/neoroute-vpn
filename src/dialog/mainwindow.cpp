@@ -1295,7 +1295,7 @@ void MainWindow::beginConnect()
      * а при отсутствии ответа забираем принудительно (см. takeover). */
     if (!m_releaseChecked) {
         m_releaseChecked = true;
-        releaseVpnToOtherSession();
+        beginConnectAfterRelease();
     }
     VpnInfo* vpninfo = nullptr;
     StoredServer* ss = nullptr;
@@ -3022,7 +3022,7 @@ void MainWindow::startVpnControlChannel()
             Logger::instance().addMessage(T("Другая сессия запросила VPN — отключаюсь"));
             m_releaseSocket = socket;
             if (connectionState == STATUS_DISCONNECTED) {
-                m_releaseSocket->write("RELEASED\n");
+                m_releaseSocket->write("IDLE\n");
                 m_releaseSocket->flush();
                 m_releaseSocket->disconnectFromServer();
                 m_releaseSocket = nullptr;
@@ -3033,6 +3033,47 @@ void MainWindow::startVpnControlChannel()
             }
         }
     });
+}
+
+
+/* Асинхронная договорённость с другой сессией Windows. Раньше здесь был
+ * блокирующий обмен: при обращении к собственному каналу интерфейс ждал до
+ * 12 секунд и окно показывало «нет реакции». */
+void MainWindow::beginConnectAfterRelease()
+{
+    if (connectionState != STATUS_DISCONNECTED || quitting) return;
+    auto* socket = new QLocalSocket(this);
+    auto* timer = new QTimer(this);
+    timer->setSingleShot(true);
+    const auto proceed = [this, socket, timer]() {
+        timer->stop();
+        socket->abort();
+        socket->deleteLater();
+        timer->deleteLater();
+        if (connectionState == STATUS_DISCONNECTED && !quitting) beginConnect();
+    };
+    connect(timer, &QTimer::timeout, this, [this, proceed]() {
+        Logger::instance().addMessage(T("Другая сессия не ответила — забираю VPN принудительно"));
+        takeoverVpnFromOtherSession();
+        proceed();
+    });
+    connect(socket, &QLocalSocket::readyRead, this, [this, socket, proceed]() {
+        const QByteArray answer = socket->readAll();
+        if (answer.contains("RELEASED")) {
+            Logger::instance().addMessage(T("VPN в другой сессии освобождён"));
+            proceed();
+        } else if (answer.contains("IDLE")) {
+            Logger::instance().addMessage(T("VPN свободен"));
+            proceed();
+        }
+    });
+    connect(socket, &QLocalSocket::errorOccurred, this, [socket, timer](QLocalSocket::LocalSocketError) {
+        timer->stop();
+        socket->deleteLater();
+        timer->deleteLater();
+    });
+    socket->connectToServer(QStringLiteral("NeoRouteVPN.session"));
+    timer->start(2500);
 }
 
 bool MainWindow::releaseVpnToOtherSession(int timeoutMs)
