@@ -2859,15 +2859,30 @@ bool MainWindow::emergencyDnsRestore()
 {
 #ifdef Q_OS_WIN
     const QString journal = dnsJournalPath();
-    if (journal.isEmpty() || !QFileInfo::exists(journal)) return true;
     const QString script = QDir(QCoreApplication::applicationDirPath())
                                .filePath(QStringLiteral("system-dns.ps1"));
     if (!QFileInfo::exists(script)) return false;
+    const QString powershell = QDir(qEnvironmentVariable("SystemRoot")).filePath(
+        QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
+    /* Сначала всегда снимаем правила NRPT от прошлой сессии: без работающего
+     * резолвера домены профиля не открываются — это выглядит как «нет сети». */
+    {
+        const QString nrptPath = nrptJournalPath();
+        QProcess clean;
+        clean.setProcessChannelMode(QProcess::MergedChannels);
+        clean.start(powershell,
+            { QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"),
+              QStringLiteral("-NonInteractive"), QStringLiteral("-ExecutionPolicy"),
+              QStringLiteral("Bypass"), QStringLiteral("-File"), script,
+              QStringLiteral("-Action"), QStringLiteral("NrptRestore"),
+              QStringLiteral("-JournalPath"), nrptPath.isEmpty() ? journal : nrptPath });
+        if (clean.waitForStarted(3000)) clean.waitForFinished(10000);
+        Logger::instance().addMessage(T("Правила NRPT прошлой сессии сняты"));
+    }
+    if (journal.isEmpty() || !QFileInfo::exists(journal)) return true;
     /* Локальный резолвер держит 53-й порт — освобождаем, иначе скрипт не сможет
      * проверить, что настройки вернулись. */
     stopSplitDns();
-    const QString powershell = QDir(qEnvironmentVariable("SystemRoot")).filePath(
-        QStringLiteral("System32/WindowsPowerShell/v1.0/powershell.exe"));
     QProcess proc;
     proc.setProcessChannelMode(QProcess::MergedChannels);
     proc.start(powershell,
@@ -2881,20 +2896,6 @@ bool MainWindow::emergencyDnsRestore()
         return false;
     }
     proc.waitForFinished(8000);
-    /* Правила NRPT от прошлой сессии: снимаем, чтобы не оставлять домены
-     * профиля привязанными к несуществующему резолверу. */
-    const QString nrpt = nrptJournalPath();
-    if (!nrpt.isEmpty() && QFileInfo::exists(nrpt)) {
-        QProcess nrptJob;
-        nrptJob.start(powershell,
-            { QStringLiteral("-NoLogo"), QStringLiteral("-NoProfile"),
-              QStringLiteral("-NonInteractive"), QStringLiteral("-ExecutionPolicy"),
-              QStringLiteral("Bypass"), QStringLiteral("-File"), script,
-              QStringLiteral("-Action"), QStringLiteral("NrptRestore"),
-              QStringLiteral("-JournalPath"), nrpt });
-        nrptJob.waitForFinished(8000);
-        Logger::instance().addMessage(T("Правила NRPT прошлой сессии сняты"));
-    }
     const bool sorted = !QFileInfo::exists(journal);
     Logger::instance().addMessage(sorted
         ? T("Аварийное восстановление DNS: настройки возвращены системе")
