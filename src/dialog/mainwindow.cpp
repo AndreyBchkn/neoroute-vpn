@@ -1734,6 +1734,19 @@ void MainWindow::readSettings()
     ui->actionMinimizeTheApplicationInsteadOfClosing->setChecked(settings.value("minimizeTheApplicationInsteadOfClosing", true).toBool());
     ui->actionStartMinimized->setChecked(settings.value("startMinimized", false).toBool());
 
+    /* Сохраняем немедленно: иначе при выключении компьютера без штатного
+     * закрытия программы настройка терялась и галочка «исчезала». */
+    const auto persist = [](const char* key, QAction* action) {
+        QObject::connect(action, &QAction::toggled, action, [key](bool checked) {
+            OcSettings s;
+            s.setValue(QStringLiteral("Settings/") + QLatin1String(key), checked);
+            s.sync();
+        });
+    };
+    persist("startMinimized", ui->actionStartMinimized);
+    persist("minimizeToTheNotificationArea", ui->actionMinimizeToTheNotificationArea);
+    persist("minimizeTheApplicationInsteadOfClosing", ui->actionMinimizeTheApplicationInsteadOfClosing);
+
     ui->actionSingleInstanceMode->setChecked(settings.value("singleInstanceMode", true).toBool());
     connect(ui->actionSingleInstanceMode, &QAction::toggled, [](bool checked) {
         OcSettings settings;
@@ -2939,6 +2952,16 @@ void MainWindow::networkRecovery()
         T("Готово: правила и адаптеры NeoRoute убраны, DNS возвращён автоматическим настройкам.\n"
           "Если соединение было активно, подключитесь заново."));
 #endif
+}
+
+
+/* Вызывается при завершении сеанса Windows. Никаких PowerShell: их запуск
+ * давал окна ошибок и задерживал выход. Остатки (правила NRPT, DNS) убирает
+ * фоновая уборка при следующем запуске. */
+void MainWindow::shutdownPrepare()
+{
+    dnsWanted = false;
+    stopSplitDns();
 }
 
 bool MainWindow::emergencyDnsRestore()

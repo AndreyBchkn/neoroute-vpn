@@ -280,6 +280,7 @@ public:
     /* Аварийное восстановление DNS перед выключением/выходом Windows
      * и при старте, если остался незавершённый журнал. */
     bool emergencyDnsRestore();
+    void shutdownPrepare();
     void startupNetworkRepair();
 
     /* Общий канал между сессиями Windows: другая учётка просит освободить VPN,

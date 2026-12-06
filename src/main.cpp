@@ -73,7 +73,7 @@ public:
         if (msg && (msg->message == WM_QUERYENDSESSION || msg->message == WM_ENDSESSION)) {
             if (!m_done) {
                 m_done = true;
-                if (m_window) m_window->emergencyDnsRestore();
+                if (m_window) m_window->shutdownPrepare();
             }
         }
         return false;
@@ -613,6 +613,16 @@ QToolButton:hover { background: #eef2f7; }
 #endif
 
     mainWindow.show();
+#ifdef Q_OS_WIN
+    /* Автозапуск + «запускать в свёрнутом виде»: показываем окно и сразу
+     * сворачиваем, иначе состояние окна сбрасывалось при show(). */
+    if (MainWindow::isLaunchedByAutostart()) {
+        OcSettings windowSettings;
+        if (windowSettings.value(QStringLiteral("Settings/startMinimized"), false).toBool()) {
+            QTimer::singleShot(0, &mainWindow, [&mainWindow]() { mainWindow.showMinimized(); });
+        }
+    }
+#endif
 
     /* Диагностика смены языка без мыши: NEOROUTE_SWITCH_LANGUAGE=<код>.
      * Используется тот же путь, что и пункт меню «Язык». */
