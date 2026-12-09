@@ -282,6 +282,7 @@ public:
     bool emergencyDnsRestore();
     void shutdownPrepare();
     void startupNetworkRepair();
+    void ensureLaunchTask();
 
     /* Общий канал между сессиями Windows: другая учётка просит освободить VPN,
      * мы отключаемся штатно (маршруты и DNS убираем сами) и отвечаем. */

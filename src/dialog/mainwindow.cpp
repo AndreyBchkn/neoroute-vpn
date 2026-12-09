@@ -568,6 +568,7 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
      * Перезаписываем её текущим путём, но НЕ в конструкторе: модальное окно
      * до показа главного окна роняло программу. Делаем после старта цикла. */
     startVpnControlChannel();
+    ensureLaunchTask();
     startupNetworkRepair();
     QTimer::singleShot(1500, this, [this]() {
         if (this->actionAutostart && this->actionAutostart->isChecked()) {
@@ -2459,19 +2460,47 @@ bool MainWindow::autostart_enabled() const
 void MainWindow::on_autostart_toggled(bool enabled)
 {
 #ifdef Q_OS_WIN
-    QSettings run(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"), QSettings::NativeFormat);
-    if (enabled) {
-        const QString path = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
-        QString command = QLatin1Char('"') + path + QLatin1Char('"');
-        if (actionConnectOnStart->isChecked()) command += QStringLiteral(" --connect");
-        command += QStringLiteral(" --autostart");
-        run.setValue(QStringLiteral("NeoRoute VPN"), command);
-    } else {
-        run.remove(QStringLiteral("NeoRoute VPN"));
-    }
+    /* Программа требует прав администратора, поэтому запись в HKCU\Run
+     * Windows блокирует: при входе ничего не запускалось, а ручной запуск
+     * каждый раз спрашивал подтверждение. Задача планировщика с флагом
+     * «наивысшие права» стартует при входе молча — именно её и создаём. */
+    const QString taskName = QStringLiteral("NeoRoute VPN");
+    const QString path = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    QString command = QLatin1Char('"') + path + QLatin1Char('"');
+    if (actionConnectOnStart->isChecked()) command += QStringLiteral(" --connect");
+    command += QStringLiteral(" --autostart");
+    const QString schtasks = QDir(qEnvironmentVariable("SystemRoot"))
+                                 .filePath(QStringLiteral("System32/schtasks.exe"));
+
+    QSettings run(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
+                  QSettings::NativeFormat);
+    run.remove(QStringLiteral("NeoRoute VPN"));
     run.sync();
-    if (run.status() != QSettings::NoError)
-        QMessageBox::warning(this, T("Автозапуск"), T("Не удалось записать настройку Windows."));
+
+    QProcess job;
+    job.setProcessChannelMode(QProcess::MergedChannels);
+    QStringList args;
+    if (enabled) {
+        args << QStringLiteral("/Create") << QStringLiteral("/TN") << taskName
+             << QStringLiteral("/TR") << command
+             << QStringLiteral("/SC") << QStringLiteral("ONLOGON")
+             << QStringLiteral("/RL") << QStringLiteral("HIGHEST")
+             << QStringLiteral("/IT") << QStringLiteral("/F");
+    } else {
+        args << QStringLiteral("/Delete") << QStringLiteral("/TN") << taskName << QStringLiteral("/F");
+    }
+    job.start(schtasks, args);
+    if (!job.waitForStarted(4000) || !job.waitForFinished(15000)) {
+        QMessageBox::warning(this, T("Автозапуск"), T("Не удалось изменить задачу автозапуска Windows."));
+        return;
+    }
+    const QString output = QString::fromLocal8Bit(job.readAll()).trimmed();
+    const bool ok = job.exitCode() == 0;
+    Logger::instance().addMessage(T("Автозапуск (задача планировщика): %1 %2")
+                                      .arg(enabled ? T("включён") : T("выключен"), output));
+    if (!ok)
+        QMessageBox::warning(this, T("Автозапуск"),
+                             T("Не удалось изменить задачу автозапуска Windows.\nЗапустите программу от администратора."));
 #elif defined(Q_OS_MACOS)
     /* macOS: LaunchAgent в ~/Library/LaunchAgents. RunAtLoad поднимает
      * приложение при входе в систему; --connect добавляется, если включено
@@ -2877,6 +2906,29 @@ QString MainWindow::writeHelperWrapper(const QString& path, const QString& sessi
 
 /* Фоновая уборка при старте: PowerShell с сотнями правил NRPT работает секунды,
  * и в потоке интерфейса это выглядело как зависание сразу после запуска. */
+
+/* Задача «по требованию» с наивысшими правами: ярлык запускает её, и Windows
+ * не показывает запрос UAC (сам .exe требует прав администратора). */
+void MainWindow::ensureLaunchTask()
+{
+#ifdef Q_OS_WIN
+    const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+    QProcess create;
+    create.setProcessChannelMode(QProcess::MergedChannels);
+    create.start(QDir(qEnvironmentVariable("SystemRoot")).filePath(QStringLiteral("System32/schtasks.exe")),
+                 { QStringLiteral("/Create"), QStringLiteral("/TN"), QStringLiteral("NeoRoute VPN Launch"),
+                   QStringLiteral("/TR"), QLatin1Char('"') + exe + QLatin1Char('"'),
+                   QStringLiteral("/SC"), QStringLiteral("ONCE"),
+                   QStringLiteral("/ST"), QStringLiteral("23:59"),
+                   QStringLiteral("/RL"), QStringLiteral("HIGHEST"),
+                   QStringLiteral("/IT"), QStringLiteral("/F") });
+    if (!create.waitForStarted(4000) || !create.waitForFinished(15000)) return;
+    if (create.exitCode() != 0)
+        Logger::instance().addMessage(T("Задача запуска не создана: %1")
+                                          .arg(QString::fromLocal8Bit(create.readAll()).trimmed()));
+#endif
+}
+
 void MainWindow::startupNetworkRepair()
 {
 #ifdef Q_OS_WIN
