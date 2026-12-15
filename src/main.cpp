@@ -132,7 +132,11 @@ static bool exportProfile(const QString& outPath, const QString& label, QString*
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         const QString key = it.key();
         const QVariant value = it.value();
-        if (key == QStringLiteral("client-key")) {
+        /* Пароль не выгружаем: он зашифрован DPAPI и привязан к учётной
+         * записи Windows, на другом компьютере всё равно не расшифруется. */
+        if (key == QStringLiteral("password")) {
+            profile.insert(key, QString());
+        } else if (key == QStringLiteral("client-key")) {
             QString plain;
             if (!CryptData::decode(gateway, value.toString().toUtf8(), plain)
                 && value.toString().contains(QStringLiteral("-----BEGIN")))
@@ -181,9 +185,12 @@ static bool importProfile(const QString& inPath, QString* error)
         return false;
     }
     const QString server = profile.value(QStringLiteral("server")).toString();
-    if (server.isEmpty() || profile.value(QStringLiteral("client-cert")).toString().isEmpty()
-        || profile.value(QStringLiteral("client-key")).toString().isEmpty()) {
-        *error = T("в файле нет сервера, сертификата или ключа");
+    const QString cert = profile.value(QStringLiteral("client-cert")).toString();
+    const QString key = profile.value(QStringLiteral("client-key")).toString();
+    /* При входе по логину и паролю клиентского сертификата нет — это
+     * допустимый профиль. Отвергаем только пустой сервер и неполную пару. */
+    if (server.isEmpty() || cert.isEmpty() != key.isEmpty()) {
+        *error = T("в файле нет сервера или неполная пара «сертификат — ключ»");
         return false;
     }
     QString name = root.value(QStringLiteral("name")).toString();
@@ -663,7 +670,6 @@ QToolButton:hover { background: #eef2f7; }
         });
     return app.exec();
 }
-
 
 
 
