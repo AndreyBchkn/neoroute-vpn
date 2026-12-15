@@ -467,9 +467,12 @@ function Apply-OwnedDns([string]$Path, [uint32]$Index, [string]$Alias, [string]$
 $script:NrptTag = 'NeoRoute VPN split DNS'
 
 function Remove-NeoRouteNrptRules {
-    Get-DnsClientNrptRule -ErrorAction SilentlyContinue |
+    Get-DnsClientNrptRule -ErrorAction Stop |
         Where-Object { $_.Comment -eq $script:NrptTag } |
-        ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction SilentlyContinue }
+        ForEach-Object { Remove-DnsClientNrptRule -Name $_.Name -Force -ErrorAction Stop }
+    if (Get-DnsClientNrptRule -ErrorAction Stop | Where-Object { $_.Comment -eq $script:NrptTag }) {
+        throw 'NeoRoute NRPT rules remain after cleanup.'
+    }
 }
 
 function Invoke-NrptApply([string]$JournalPath, [string]$Domains) {
@@ -481,25 +484,32 @@ function Invoke-NrptApply([string]$JournalPath, [string]$Domains) {
         if (-not $name -or $name -notmatch '\.') { continue }
         # правило "*.domain" покрывает и сам домен
         if ($name.StartsWith('*.')) { $name = $name.Substring(2) }
+        if ($name -notmatch '^[a-z0-9_-]+(\.[a-z0-9_-]+)+$') { throw 'Invalid DNS namespace.' }
         if ($namespaces -notcontains $name) { $namespaces += $name }
     }
     if (-not $namespaces) { throw 'No profile domains to route through the local resolver.' }
     Remove-NeoRouteNrptRules
-    foreach ($ns in $namespaces) {
-        foreach ($pattern in @($ns, ".$ns")) {
-            Add-DnsClientNrptRule -Namespace $pattern -NameServers '127.0.0.1' `
-                -Comment $script:NrptTag -ErrorAction Stop | Out-Null
-        }
-    }
     $record = [pscustomobject]@{ version = 1; namespaces = $namespaces }
-    $record | ConvertTo-Json -Compress | Set-Content -Path $path -Encoding UTF8 -Force
+    $record | ConvertTo-Json -Compress | Set-Content -LiteralPath $path -Encoding UTF8 -Force -ErrorAction Stop
+    try {
+        foreach ($ns in $namespaces) {
+            foreach ($pattern in @($ns, ".$ns")) {
+                Add-DnsClientNrptRule -Namespace $pattern -NameServers '127.0.0.1' `
+                    -Comment $script:NrptTag -ErrorAction Stop | Out-Null
+            }
+        }
+    } catch {
+        $applyError = $_
+        Invoke-NrptRestore $path | Out-Null
+        throw $applyError
+    }
     return "NRPT_APPLIED: $($namespaces.Count) domain(s) via 127.0.0.1"
 }
 
 function Invoke-NrptRestore([string]$JournalPath) {
     $path = Resolve-DnsJournalPath $JournalPath
     Remove-NeoRouteNrptRules
-    if (Test-Path $path) { Remove-Item $path -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
     return 'NRPT_RESTORED: NeoRoute split-DNS rules removed.'
 }
 

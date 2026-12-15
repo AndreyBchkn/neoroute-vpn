@@ -312,7 +312,7 @@ int StoredServer::save()
 
     /* Пустое значение означает «пользователь очистил»: запись удаляется,
      * иначе стёртый пароль или ключ остался бы в профиле. */
-    if (this->m_password.isEmpty()) {
+    if (!this->m_batch_mode || this->m_password.isEmpty()) {
         settings.remove("password");
     } else {
         QByteArray encoded;
@@ -416,6 +416,12 @@ int StoredServer::saveAuthentication(const QString& password)
         return -1;
     }
     settings.beginGroup(group);
+    // A profile may have been edited while the authentication dialog was open.
+    if (!password.isEmpty() && (!settings.value("batch", false).toBool()
+        || settings.value("server").toString() != this->m_server_gateway)) {
+        this->m_last_err = QStringLiteral("профиль изменён, пароль не сохранён");
+        return -1;
+    }
     if (password.isEmpty()) {
         settings.remove("password");
     } else {
@@ -447,6 +453,11 @@ int StoredServer::saveUsername(const QString& username)
     const QString group = PREFIX + this->m_label;
     if (!settings.childGroups().contains(group)) return -1;
     settings.beginGroup(group);
+    if (!settings.value("batch", false).toBool()
+        || settings.value("server").toString() != this->m_server_gateway) {
+        this->m_last_err = QStringLiteral("профиль изменён, имя пользователя не сохранено");
+        return -1;
+    }
     settings.setValue("username", username);
     settings.sync();
     const QSettings::Status status = settings.status();
@@ -808,4 +819,3 @@ void StoredServer::set_split_learned_ips(const QString& ips)
 {
     this->m_split_learned_ips = ips;
 }
-

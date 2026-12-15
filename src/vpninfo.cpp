@@ -38,6 +38,7 @@
 #include <QSslConfiguration>
 #include <QSslCertificate>
 #include <QHostAddress>
+#include <QRegularExpression>
 #include <QUrl>
 
 #include <cstdarg>
@@ -82,6 +83,20 @@ static void progress_vfn(void* privdata, int level, const char* fmt, ...)
     Logger::instance().addMessage(buf);
 }
 
+// Secondary challenges may reuse the gateway's generic "password" field.
+static bool reusablePasswordField(const oc_form_opt* opt, const oc_auth_form* form)
+{
+    // Fail closed on numeric, secondary-auth and unknown option flags.
+    if (!opt->name || opt->flags != 0
+        || (strcasecmp(opt->name, "password") && strcasecmp(opt->name, "credential")))
+        return false;
+    static const QRegularExpression challenge(
+        QStringLiteral(R"(\b(?:[th]?otp|mfa|2fa|pin|token|passcode|sms)\b|one[- ]?time|verification code|одноразов|код подтверждения)"),
+        QRegularExpression::CaseInsensitiveOption);
+    return !challenge.match(QString::fromUtf8(opt->label)).hasMatch()
+        && !challenge.match(QString::fromUtf8(form->message)).hasMatch();
+}
+
 static int process_auth_form(void* privdata, struct oc_auth_form* form)
 {
     VpnInfo* vpn = static_cast<VpnInfo*>(privdata);
@@ -100,7 +115,9 @@ static int process_auth_form(void* privdata, struct oc_auth_form* form)
         Logger::instance().addMessage(QLatin1String(form->message));
     }
 
-    if (form->error) {
+    const bool rejected = form->error && *form->error;
+    if (rejected) {
+        vpn->pending_password.clear();
         Logger::instance().addMessage(QLatin1String(form->error));
     }
 
@@ -191,11 +208,12 @@ static int process_auth_form(void* privdata, struct oc_auth_form* form)
         } else if (opt->type == OC_FORM_OPT_TEXT) {
             Logger::instance().addMessage(QString::fromUtf8("Text form: ") + QString::fromUtf8(opt->name));
 
-            if (vpn->form_attempt == 0
+            if (!rejected && vpn->form_attempt == 0
                 && vpn->ss->get_username().isEmpty() == false
                 && strcasecmp(opt->name, "username") == 0) {
                 openconnect_set_option_value(opt,
                     vpn->ss->get_username().toUtf8().data());
+                ++vpn->form_attempt;
                 empty = 0;
                 continue;
             }
@@ -227,19 +245,19 @@ static int process_auth_form(void* privdata, struct oc_auth_form* form)
 
             /* Ревью: при входе по клиентскому сертификату сохранённый пароль
              * не подставляется — сертификат заменяет пароль. */
+            const bool reusable = vpn->ss->get_batch_mode() && reusablePasswordField(opt, form);
             const bool suppressRemembered = vpn->ss->has_client_credentials();
             if (suppressRemembered && vpn->form_pass_attempt == 0
                 && vpn->ss->get_password().isEmpty() == false) {
                 Logger::instance().addMessage(QString::fromUtf8(
                     "Сохранённый пароль не используется: вход по клиентскому сертификату"));
             }
-            if (vpn->form_pass_attempt == 0
+            if (reusable && !rejected && vpn->form_pass_attempt == 0
                 && suppressRemembered == false
-                && vpn->ss->get_password().isEmpty() == false
-                && (strcasecmp(opt->name, "password") == 0 || strcasecmp(opt->name, "credential") == 0)
-               ) {
+                && !vpn->ss->get_password().isEmpty()) {
                 openconnect_set_option_value(opt,
                     vpn->ss->get_password().toUtf8().data());
+                ++vpn->form_pass_attempt;
                 empty = 0;
                 continue;
             }
@@ -256,8 +274,7 @@ static int process_auth_form(void* privdata, struct oc_auth_form* form)
             if (!ok)
                 goto fail;
 
-            if ((strcasecmp(opt->name, "password") == 0 || strcasecmp(opt->name, "credential") == 0)
-                && (vpn->password_set == 0 || vpn->form_pass_attempt != 0)) {
+            if (reusable) {
                 /* Запоминаем только в памяти: в профиль пароль попадёт лишь после
                  * успешного входа и только при включённом «Запоминать пароль». */
                 vpn->pending_password = text;
@@ -686,6 +703,8 @@ SOCKET VpnInfo::get_cmd_fd() const
 void VpnInfo::reset_vpn()
 {
     openconnect_reset_ssl(vpninfo);
+    pending_password.clear();
+    pending_username.clear();
     form_pass_attempt = 0;
     password_set = 0;
     authgroup_set = 0;
@@ -764,8 +783,6 @@ QByteArray VpnInfo::generateUniqueInterfaceName()
 
     return ret;
 }
-
-
 
 
 

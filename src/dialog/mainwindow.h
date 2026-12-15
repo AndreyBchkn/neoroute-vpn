@@ -203,7 +203,11 @@ private:
     QAction* actionRestoreNetwork = nullptr;
     class QLocalServer* m_vpnControl = nullptr;
     class QLocalSocket* m_releaseSocket = nullptr;
-    bool m_releaseChecked = false;
+    class QLocalSocket* m_releaseRequest = nullptr;
+    void* m_controlMarker = nullptr;
+    bool m_connectPreparing = false;
+    void closeVpnControlChannel();
+    void finishVpnRelease();
     bool m_updateNoticeShown = false;
     bool m_manualUpdateCheck = false;
     bool dnsRestoreWarningShown = false;
@@ -284,14 +288,17 @@ public:
     bool emergencyDnsRestore();
     void shutdownPrepare();
     void startupNetworkRepair();
-    void ensureLaunchTask();
+private:
+    void repairOwnedNetwork(bool manual);
+    bool m_networkRepairRunning = false;
+    QString m_afterRepairProfile;
+public:
 
     /* Общий канал между сессиями Windows: другая учётка просит освободить VPN,
      * мы отключаемся штатно (маршруты и DNS убираем сами) и отвечаем. */
     void startVpnControlChannel();
-    bool releaseVpnToOtherSession(int timeoutMs = 12000);
+    bool ownsVpnControl() const;
     void beginConnectAfterRelease();
-    void takeoverVpnFromOtherSession();
 private:
 public:
     void retranslateAfterLanguageChange();

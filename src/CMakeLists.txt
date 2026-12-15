@@ -143,6 +143,7 @@ if(MINGW)
         wsock32
     iphlpapi
     dnsapi
+    taskschd ole32 oleaut32 uuid shell32 advapi32
     )
 endif()
 

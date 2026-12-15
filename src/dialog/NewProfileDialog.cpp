@@ -7,6 +7,7 @@
 #include "server_storage.h"
 
 #include <QPushButton>
+#include <QMessageBox>
 #include <OcSettings.h>
 #include <QUrl>
 
@@ -140,9 +141,7 @@ void NewProfileDialog::updateButtons()
 
 void NewProfileDialog::on_buttonBox_clicked(QAbstractButton* button)
 {
-    if (quick_connect == false && ui->buttonBox->standardButton(button) == QDialogButtonBox::SaveAll) {
-        emit connect();
-    }
+    connectAfterSave = !quick_connect && ui->buttonBox->standardButton(button) == QDialogButtonBox::SaveAll;
 }
 
 void NewProfileDialog::on_buttonBox_accepted()
@@ -151,8 +150,11 @@ void NewProfileDialog::on_buttonBox_accepted()
     ss->set_label(ui->lineEditName->text());
     ss->set_server_gateway(ui->lineEditGateway->text());
     ss->set_protocol_name(ui->protocolComboBox->currentData(ROLE_PROTOCOL_NAME).toString());
-    ss->save();
+    if (ss->save() != 0) {
+        QMessageBox::warning(this, T("Не удалось сохранить профиль."), ss->m_last_err);
+        return;
+    }
 
+    if (connectAfterSave) emit connect();
     accept();
 }
-

@@ -476,7 +476,12 @@ void EditDialog::on_buttonBox_accepted()
     ss->set_label(ui->nameEdit->text());
     ss->set_username(ui->usernameEdit->text());
     ss->set_server_gateway(ui->gatewayEdit->text());
+    /* Снятие ранее включённого «Запоминать пароль» — явный запрос на удаление.
+     * Простое редактирование другого поля уже выключенного профиля удалять
+     * старый зашифрованный пароль не должно. */
+    const bool forgetPassword = ss->get_batch_mode() && !ui->batchModeBox->isChecked();
     ss->set_batch_mode(ui->batchModeBox->isChecked());
+    if (forgetPassword) ss->clear_password();
     ss->set_minimize(ui->minimizeBox->isChecked());
     ss->set_proxy(ui->useProxyBox->isChecked());
     ss->set_disable_udp(ui->disableUdpBox->isChecked());
@@ -502,7 +507,10 @@ void EditDialog::on_buttonBox_accepted()
     }
     ss->set_log_level(loglevel_rtab[type]);
 
-    ss->save();
+    if (ss->save() != 0) {
+        QMessageBox::warning(this, T("Не удалось сохранить профиль."), ss->m_last_err);
+        return;
+    }
     this->accept();
 }
 
@@ -699,7 +707,6 @@ void EditDialog::update_split_summary()
                                     .arg(nets.size())
                                     .arg(domains.size()));
 }
-
 
 
 

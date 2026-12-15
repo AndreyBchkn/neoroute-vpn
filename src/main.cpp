@@ -58,6 +58,7 @@ extern "C" {
 
 #ifdef Q_OS_WIN
 #include <QAbstractNativeEventFilter>
+#include "windows/login_tasks.h"
 #include <windows.h>
 
 /* Завершение сеанса Windows (выключение, перезагрузка, выход пользователя).
@@ -351,21 +352,23 @@ int main(int argc, char* argv[])
                 /* Управление автозапуском без GUI: удобно проверить, что
                  * механизм действительно создаёт/удаляет запись в системе. */
                 const QString mode = argc >= 3 ? QString::fromLocal8Bit(argv[2]) : QString();
+#ifdef Q_OS_WIN
+                LoginTasks::Scheduler tasks;
+                const bool autoConnect = OcSettings().value(QStringLiteral("Settings/connectOnStart"), true).toBool();
+                if (mode == QStringLiteral("install")) return tasks.install(autoConnect) ? 0 : 1;
+                if (mode == QStringLiteral("uninstall")) return tasks.uninstall() ? 0 : 1;
+#endif
                 const bool enable = mode == QStringLiteral("on");
                 if (!enable && mode != QStringLiteral("off")) {
                     fprintf(stderr, "usage: --set-autostart on|off\n");
                     return 2;
                 }
-                const QString exe = QCoreApplication::applicationFilePath();
 #ifdef Q_OS_WIN
-                QSettings run(QStringLiteral("HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"),
-                              QSettings::NativeFormat);
-                if (enable) run.setValue(QStringLiteral("NeoRoute VPN"), QLatin1Char('"') + QDir::toNativeSeparators(exe) + QLatin1Char('"'));
-                else run.remove(QStringLiteral("NeoRoute VPN"));
-                run.sync();
-                printf("%s\n", run.status() == QSettings::NoError ? "ok" : "error");
-                return run.status() == QSettings::NoError ? 0 : 1;
+                const bool ok = tasks.setLogin(enable, autoConnect);
+                printf("%s\n", ok ? "ok" : "error");
+                return ok ? 0 : 1;
 #elif defined(Q_OS_MACOS)
+                const QString exe = QCoreApplication::applicationFilePath();
                 const QString plist = QDir::homePath()
                     + QStringLiteral("/Library/LaunchAgents/ru.neoroute.vpn.login.plist");
                 if (!enable) {
@@ -648,8 +651,6 @@ QToolButton:hover { background: #eef2f7; }
     mainWindow.setWindowTitle(QStringLiteral(APP_DISPLAY_NAME) + QLatin1String(" ") + QLatin1String(PROJECT_VERSION));
 
 #ifdef Q_OS_WIN
-    /* Самолечение: если прошлая сессия не вернула DNS — возвращаем сразу. */
-    QTimer::singleShot(0, &mainWindow, [&mainWindow]() { mainWindow.startupNetworkRepair(); });
     SessionEndFilter sessionEndFilter(&mainWindow);
     app.installNativeEventFilter(&sessionEndFilter);
 #endif

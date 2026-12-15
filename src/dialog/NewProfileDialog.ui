@@ -145,22 +145,6 @@
  <connections>
   <connection>
    <sender>buttonBox</sender>
-   <signal>accepted()</signal>
-   <receiver>NewProfileDialog</receiver>
-   <slot>accept()</slot>
-   <hints>
-    <hint type="sourcelabel">
-     <x>257</x>
-     <y>152</y>
-    </hint>
-    <hint type="destinationlabel">
-     <x>157</x>
-     <y>144</y>
-    </hint>
-   </hints>
-  </connection>
-  <connection>
-   <sender>buttonBox</sender>
    <signal>rejected()</signal>
    <receiver>NewProfileDialog</receiver>
    <slot>reject()</slot>
@@ -196,6 +180,5 @@
   <slot>textChanged(QString)</slot>
  </slots>
 </ui>
-
 
 

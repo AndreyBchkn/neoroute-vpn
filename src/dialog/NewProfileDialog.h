@@ -40,4 +40,5 @@ private:
 
     Ui::NewProfileDialog* ui;
     bool quick_connect;
+    bool connectAfterSave = false;
 };
