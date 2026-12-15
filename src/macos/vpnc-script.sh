@@ -155,9 +155,16 @@ emit_prefixes() {
 subtract_plan() {
     local requested="$1" protected="$2" n lo hi last cur k a b plo phi
     local count=0
+    # OpenConnect запускает vpnc-script через /bin/sh. На macOS это bash 3.2
+    # в POSIX-режиме: process substitution (< <(...)) там не разбирается.
+    # Сохраняем отсортированные диапазоны во временный файл сессии.
+    local ranges="$SCRIPT_DIR/.route-ranges.$$"
     for n in $protected; do
         cidr_bounds "$n" >/dev/null || { echo "invalid protected IPv4 network: $n" >&2; return 1; }
     done
+    for n in $protected; do cidr_bounds "$n"; done | sort -n -k1,1 -k2,2 > "$ranges" || {
+        rm -f "$ranges"; return 1;
+    }
     while read -r lo hi; do
         [ -n "$lo" ] || continue
         last=$count
@@ -170,10 +177,13 @@ subtract_plan() {
             plo[$last]="$lo"; phi[$last]="$hi"
             count=$((last + 1))
         fi
-    done < <(for n in $protected; do cidr_bounds "$n"; done | sort -n -k1,1 -k2,2)
+    done < "$ranges"
     for n in $requested; do
         cidr_bounds "$n" >/dev/null || { echo "invalid requested IPv4 network: $n" >&2; return 1; }
     done
+    for n in $requested; do cidr_bounds "$n"; done > "$ranges" || {
+        rm -f "$ranges"; return 1;
+    }
     while read -r lo hi; do
         [ -n "$lo" ] || continue
         cur="$lo"
@@ -188,7 +198,8 @@ subtract_plan() {
             [ "$cur" -ge "$hi" ] && break
         done
         [ "$cur" -lt "$hi" ] && emit_prefixes "$cur" "$hi"
-    done < <(for n in $requested; do cidr_bounds "$n"; done)
+    done < "$ranges"
+    rm -f "$ranges"
 }
 
 # desired: сети профиля (only) либо весь IPv4 (all/exclude).
@@ -345,6 +356,21 @@ route_add_batch() {
     log "routes: added=$added failed=$failed"
 }
 
+# Старый формат 1.0.10: только nameserver 127.0.0.1 и необязательный port.
+# Такой файл можно безопасно обновить новым маркерным (в список возвращаем
+# только пути созданных/обновлённых файлов, не предупреждения).
+is_legacy_resolver() {
+    [ -f "$1" ] || return 1
+    awk '
+        NF {
+            if ($0 ~ /^nameserver[[:space:]]+127\.0\.0\.1$/) { ns=1; next }
+            if ($0 ~ /^port[[:space:]]+[0-9]+$/) next
+            bad=1
+        }
+        END { exit !(ns && !bad) }
+    ' "$1"
+}
+
 apply_resolvers() {
     # /etc/resolver/<домен> — нативный per-domain DNS macOS: запросы по этим
     # доменам уходят на DNS туннеля, остальные — как раньше. Маршруты к самим
@@ -376,11 +402,13 @@ apply_resolvers() {
         else
             want=$(printf 'nameserver %s' "$first_dns")
         fi
-        # Файлы, перечисленные в старом журнале текущей сессии, — известный
-        # формат NeoRoute 1.0.10: их разрешено обновить новым маркером.
+        # Файлы, перечисленные в старом журнале текущей сессии, либо строго
+        # соответствующие формату NeoRoute 1.0.10, можно обновить новым
+        # маркером. Всё остальное — чужое и не изменяется.
         if [ -f "$file" ] && ! grep -Fqx -- "$RESOLVER_MARKER" "$file" 2>/dev/null &&
-           ! grep -Fqx -- "$file" "$OWNED_FILE.resolvers" 2>/dev/null; then
-            log "warning: существующий $file не принадлежит NeoRoute — не изменяю его"
+           ! grep -Fqx -- "$file" "$OWNED_FILE.resolvers" 2>/dev/null &&
+           ! is_legacy_resolver "$file"; then
+            log "warning: существующий $file не принадлежит NeoRoute — не изменяю его" >&2
             continue
         fi
         tmp_resolver="$file.neoroute.$$"
@@ -391,7 +419,7 @@ apply_resolvers() {
             fi
         else
             rm -f "$tmp_resolver"
-            log "warning: не удалось записать $file"
+            log "warning: не удалось записать $file" >&2
             continue
         fi
         if [ -z "$resolvers" ]; then

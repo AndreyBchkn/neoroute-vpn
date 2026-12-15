@@ -1027,7 +1027,7 @@ void MainWindow::disconnectSession()
         routeWatchdog->stop();
         stopSplitDns();
         const QString stopReply = helperVpnRequest(QStringList{
-            QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")});
+            QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")}, 35000);
         /* openconnect по SIGTERM сам зовёт скрипт с reason=disconnect — ждём.
          * STOP_VPN уже может ждать до 20 с; проверка не должна завершаться
          * раньше и освобождать имя сессии для новой попытки при живом VPN. */
@@ -2449,7 +2449,7 @@ void MainWindow::refresh_route_health()
 
 /* macOS: одноразовый запрос к привилегированному хелперу через unix-сокет.
  * Ответ — всё, что хелпер написал до закрытия соединения. */
-QString MainWindow::helperVpnRequest(const QStringList& lines)
+QString MainWindow::helperVpnRequest(const QStringList& lines, int readTimeoutMs)
 {
     QLocalSocket sock;
     sock.connectToServer(QStringLiteral("/var/run/neoroute-helper.sock"));
@@ -2463,7 +2463,7 @@ QString MainWindow::helperVpnRequest(const QStringList& lines)
     QByteArray data;
     const qint64 cap = 256 * 1024;
     while (data.size() < cap) {
-        if (!sock.waitForReadyRead(10000)) break; // хелпер закрывает соединение
+        if (!sock.waitForReadyRead(readTimeoutMs)) break; // хелпер закрывает соединение
         data += sock.readAll();
     }
     sock.disconnectFromServer();
@@ -2529,7 +2529,7 @@ void MainWindow::checkHelperVpn()
              * затем очистка и только потом сброс состояния GUI. */
             if (running) {
                 const QString stoppedReply = helperVpnRequest(QStringList{
-                    QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")});
+                    QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")}, 35000);
                 if (!stoppedReply.startsWith(QStringLiteral("STOP_OK"))) {
                     // Не оставлять ложный статус «Отключено» при живом VPN.
                     helperVpnClock.start();

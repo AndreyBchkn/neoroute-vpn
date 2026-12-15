@@ -147,7 +147,7 @@ private:
     void on_actionImportProfile_triggered();
     QString writeHelperWrapper(const QString& path, const QString& sessionDir,
         const QString& scriptPath, const QStringList& args);
-    QString helperVpnRequest(const QStringList& lines);
+    QString helperVpnRequest(const QStringList& lines, int readTimeoutMs = 10000);
     void checkHelperVpn();
 
     /* we keep the fd instead of a pointer to vpninfo to avoid
@@ -285,4 +285,3 @@ public:
     QAction* m_restoreAction;
     QAction* m_quitAction;
 };
-

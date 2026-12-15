@@ -57,39 +57,58 @@ public:
         }
         options_ = options;
 
-        udp_ = ::socket(AF_INET, SOCK_DGRAM, 0);
-        if (udp_ < 0) {
-            if (error) *error = "socket: ";
-            return false;
-        }
-        struct sockaddr_in addr {};
-        addr.sin_family = AF_INET;
-        addr.sin_port = htons(0);
-        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-        if (::bind(udp_, reinterpret_cast<struct sockaddr*>(&addr), sizeof addr) != 0) {
-            ::close(udp_);
-            udp_ = -1;
-            if (error) *error = "bind 127.0.0.1";
-            return false;
-        }
-        struct sockaddr_in actual {};
-        socklen_t len = sizeof actual;
-        ::getsockname(udp_, reinterpret_cast<struct sockaddr*>(&actual), &len);
-        port_ = ntohs(actual.sin_port);
-
-        tcp_ = ::socket(AF_INET, SOCK_STREAM, 0);
-        if (tcp_ >= 0) {
-            int one = 1;
-            ::setsockopt(tcp_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
-            struct sockaddr_in taddr {};
-            taddr.sin_family = AF_INET;
-            taddr.sin_port = htons(port_);
-            taddr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-            if (::bind(tcp_, reinterpret_cast<struct sockaddr*>(&taddr), sizeof taddr) != 0
-                || ::listen(tcp_, 8) != 0) {
-                ::close(tcp_);
-                tcp_ = -1;
+        /* macOS mDNSResponder трактует port из /etc/resolver как signed
+         * 16-bit (scutil показывает 55287 как -10249), поэтому стандартный
+         * ephemeral-порт >32767 ломает системное разрешение доменов.
+         * Выбираем свободный порт ниже 32768 и занимаем его и UDP, и TCP. */
+        bool bound = false;
+        for (int attempt = 0; attempt < 128 && !bound; ++attempt) {
+            const unsigned candidate =
+                20000u + (static_cast<unsigned>(::getpid()) * 7919u + static_cast<unsigned>(attempt) * 104729u) % 12760u;
+            udp_ = ::socket(AF_INET, SOCK_DGRAM, 0);
+            if (udp_ < 0) continue;
+            struct sockaddr_in addr {};
+            addr.sin_family = AF_INET;
+            addr.sin_port = htons(static_cast<uint16_t>(candidate));
+            addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+            if (::bind(udp_, reinterpret_cast<struct sockaddr*>(&addr), sizeof addr) != 0) {
+                ::close(udp_);
+                udp_ = -1;
+                continue;
             }
+            tcp_ = ::socket(AF_INET, SOCK_STREAM, 0);
+            if (tcp_ >= 0) {
+                int one = 1;
+                ::setsockopt(tcp_, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);
+                struct sockaddr_in taddr = addr;
+                if (::bind(tcp_, reinterpret_cast<struct sockaddr*>(&taddr), sizeof taddr) != 0
+                    || ::listen(tcp_, 8) != 0) {
+                    ::close(tcp_);
+                    tcp_ = -1;
+                }
+            }
+            if (tcp_ < 0) {
+                ::close(udp_);
+                udp_ = -1;
+                continue;
+            }
+            struct sockaddr_in actual {};
+            socklen_t len = sizeof actual;
+            if (::getsockname(udp_, reinterpret_cast<struct sockaddr*>(&actual), &len) != 0) {
+                ::close(udp_); ::close(tcp_);
+                udp_ = -1; tcp_ = -1;
+                continue;
+            }
+            port_ = ntohs(actual.sin_port);
+            if (port_ > 0 && port_ < 32768) bound = true;
+            else {
+                ::close(udp_); ::close(tcp_);
+                udp_ = -1; tcp_ = -1;
+            }
+        }
+        if (!bound) {
+            if (error) *error = "bind 127.0.0.1: нет свободного порта <32768";
+            return false;
         }
 
         running_.store(true);
@@ -114,7 +133,11 @@ private:
         std::string lowered = name;
         for (char& c : lowered) c = static_cast<char>(::tolower(static_cast<unsigned char>(c)));
         if (!lowered.empty() && lowered.back() == '.') lowered.pop_back();
-        for (const std::string& base : options_.domains) {
+        for (const std::string& raw : options_.domains) {
+            // В правилах профиля «*.example.com» означает и сам домен, и все
+            // поддомены (см. SplitRules::canonical_domain). Не сравниваем
+            // DNS-имя с литеральной звёздочкой.
+            const std::string base = raw.rfind("*.", 0) == 0 ? raw.substr(2) : raw;
             if (lowered.size() < base.size()) continue;
             if (lowered == base) return true;
             const size_t off = lowered.size() - base.size();

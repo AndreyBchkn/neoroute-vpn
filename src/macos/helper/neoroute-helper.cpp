@@ -650,7 +650,15 @@ void startVpn(int client, const std::vector<std::string>& args)
          * сессии первой строкой — скрипт читает его до своего fallback'а. */
         std::string header = "NEO_ROUTE_SESSION_DIR='" + session + "'\n"
             "export NEO_ROUTE_SESSION_DIR\n";
-        content.insert(0, header);
+        // Сохраняем shebang первой строкой: иначе ядро/OpenConnect не видят
+        // интерпретатор и исполняют скрипт через POSIX sh. На macOS bash 3.2
+        // в этом режиме не разбирает часть bash-конструкций.
+        size_t firstNewline = content.find('\n');
+        if (content.compare(0, 2, "#!") == 0 && firstNewline != std::string::npos) {
+            content.insert(firstNewline + 1, header);
+        } else {
+            content.insert(0, header);
+        }
         std::ofstream out(staged, std::ios::binary | std::ios::trunc);
         out << content;
         out.close();
@@ -921,6 +929,9 @@ int main()
     /* Дети (openconnect) уходят в отсоединённый полёт: без этого они
      * остаются зомби и держат utun-интерфейсы с маршрутами. */
     ::signal(SIGCHLD, SIG_IGN);
+    /* Клиент может закрыть сокет по таймауту (например, STOP_VPN ждёт
+     * очистку сотен маршрутов). Без этого daemon падает по SIGPIPE. */
+    ::signal(SIGPIPE, SIG_IGN);
     const int listenFd = launchdSocket();
     if (listenFd < 0) {
         // Отладочный запуск без launchd: слушаем заданный путь сами.
