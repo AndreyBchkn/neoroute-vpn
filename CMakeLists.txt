@@ -12,7 +12,7 @@ endif()
 # при конфигурации: -DNEOROUTE_VERSION=1.0.1
 if(NOT DEFINED NEOROUTE_VERSION)
     if(APPLE)
-        set(NEOROUTE_VERSION "1.0.12" CACHE STRING "Версия продукта для macOS")
+        set(NEOROUTE_VERSION "1.0.13" CACHE STRING "Версия продукта для macOS")
     else()
         set(NEOROUTE_VERSION "2.1.0" CACHE STRING "Версия продукта для Windows")
     endif()

@@ -1826,7 +1826,12 @@ void MainWindow::on_actionExportProfile_triggered()
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         const QString key = it.key();
         const QVariant value = it.value();
-        if (key == QStringLiteral("client-key")) {
+        /* Пароль не выгружаем: он в связке ключей этого компьютера и на
+         * другом всё равно не расшифруется. После импорта приложение
+         * спросит пароль при первом подключении. */
+        if (key == QStringLiteral("password")) {
+            profile.insert(key, QString());
+        } else if (key == QStringLiteral("client-key")) {
             QString plain;
             if (!CryptData::decodeProfileSecret(profileId, gateway, QStringLiteral("client-key"),
                     value.toString().toUtf8(), plain)
@@ -1900,9 +1905,17 @@ void MainWindow::on_actionImportProfile_triggered()
     const QString server = profile.value(QStringLiteral("server")).toString();
     const QString cert = profile.value(QStringLiteral("client-cert")).toString();
     const QString key = profile.value(QStringLiteral("client-key")).toString();
-    if (server.isEmpty() || cert.isEmpty() || key.isEmpty()) {
+    /* Сертификат клиента есть не у всех серверов: при входе по логину и
+     * паролю (plain, AD и т.п.) его в профиле нет. Требуем только сервер,
+     * а неполную пару «сертификат — ключ» отвергаем. */
+    if (server.isEmpty()) {
         QMessageBox::warning(this, T("Импорт профиля"),
-            T("В файле нет сервера, сертификата или ключа."));
+            T("В файле нет сервера."));
+        return;
+    }
+    if (cert.isEmpty() != key.isEmpty()) {
+        QMessageBox::warning(this, T("Импорт профиля"),
+            T("В файле неполная пара «сертификат — ключ»."));
         return;
     }
     QString name = root.value(QStringLiteral("name")).toString();
