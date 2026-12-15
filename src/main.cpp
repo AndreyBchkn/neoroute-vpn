@@ -99,13 +99,15 @@ static bool exportProfile(const QString& outPath, const QString& label, QString*
     for (const QString& key : settings.childKeys()) values.insert(key, settings.value(key));
     settings.endGroup();
     const QString gateway = values.value(QStringLiteral("server")).toString();
+    const QString profileId = values.value(QStringLiteral("neoroute-id")).toString();
     QJsonObject profile;
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
         const QString key = it.key();
         const QVariant value = it.value();
         if (key == QStringLiteral("client-key")) {
             QString plain;
-            if (!CryptData::decode(gateway, value.toString().toUtf8(), plain)
+            if (!CryptData::decodeProfileSecret(profileId, gateway, QStringLiteral("client-key"),
+                    value.toString().toUtf8(), plain)
                 && value.toString().contains(QStringLiteral("-----BEGIN")))
                 plain = value.toString();
             if (plain.isEmpty()) {
@@ -618,7 +620,6 @@ QToolButton:hover { background: #eef2f7; }
         });
     return app.exec();
 }
-
 
 
 

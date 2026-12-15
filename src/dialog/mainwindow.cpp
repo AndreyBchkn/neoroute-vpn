@@ -534,17 +534,6 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
         QMessageBox::warning(this, T("Обновления"),
             T("Не удалось установить обновление: %1").arg(error));
     });
-#ifdef Q_OS_MACOS
-    /* При старте гасим осиротевшие сессии openconnect от прошлых запусков и
-     * прежних версий: иначе сервер видит несколько сессий под одним
-     * сертификатом и отклоняет новую («Cookie is not acceptable»). */
-    QTimer::singleShot(800, this, [this]() {
-        const QString reply = helperVpnRequest({ QStringLiteral("CLEANUP_VPN") });
-        const QString trimmed = reply.trimmed();
-        if (!trimmed.isEmpty())
-            Logger::instance().addMessage(T("Уборка прежних сессий: %1").arg(trimmed));
-    });
-#endif
     /* Тихая проверка через 5 секунд после запуска, чтобы не мешать подключению. */
     QTimer::singleShot(5000, this, [this]() { if (m_updater) m_updater->check(); });
 
@@ -1037,14 +1026,25 @@ void MainWindow::disconnectSession()
         timer->stop();
         routeWatchdog->stop();
         stopSplitDns();
-        helperVpnRequest(QStringList{
+        const QString stopReply = helperVpnRequest(QStringList{
             QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")});
-        /* openconnect по SIGTERM сам зовёт скрипт с reason=disconnect — ждём. */
-        for (int i = 0; i < 16; ++i) {
+        /* openconnect по SIGTERM сам зовёт скрипт с reason=disconnect — ждём.
+         * STOP_VPN уже может ждать до 20 с; проверка не должна завершаться
+         * раньше и освобождать имя сессии для новой попытки при живом VPN. */
+        bool confirmed = stopReply.startsWith(QStringLiteral("STOP_OK"));
+        for (int i = 0; !confirmed && i < 16; ++i) {
             const QString st = helperVpnRequest(QStringList{
                 QStringLiteral("VPN_STATUS"), helperVpnSession, QStringLiteral("GO")});
-            if (!st.contains(QStringLiteral("running"))) break;
+            if (st.contains(QStringLiteral("stopped")) || st.contains(QStringLiteral("unknown"))) {
+                confirmed = true;
+                break;
+            }
             QThread::msleep(500);
+        }
+        if (!confirmed) {
+            if (helperVpnTimer) helperVpnTimer->start(2000);
+            if (statusDetail) statusDetail->setText(T("Остановка VPN не подтверждена. Повторяю попытку."));
+            return;
         }
         helperVpnSession.clear();
         if (helperVpnTimer) helperVpnTimer->stop();
@@ -1148,7 +1148,6 @@ void MainWindow::completeDisconnect()
     routeContextPath.clear();
     routeDomains.clear();
     routeWatchDns = false;
-    helperRestartRequested = false;
     activeProfile.clear();
     activeRoutingSummary.clear();
     activeSplitMode = -1;
@@ -1821,6 +1820,7 @@ void MainWindow::on_actionExportProfile_triggered()
     for (const QString& key : settings.childKeys()) values.insert(key, settings.value(key));
     settings.endGroup();
     const QString gateway = values.value(QStringLiteral("server")).toString();
+    const QString profileId = values.value(QStringLiteral("neoroute-id")).toString();
 
     QJsonObject profile;
     for (auto it = values.constBegin(); it != values.constEnd(); ++it) {
@@ -1828,7 +1828,8 @@ void MainWindow::on_actionExportProfile_triggered()
         const QVariant value = it.value();
         if (key == QStringLiteral("client-key")) {
             QString plain;
-            if (!CryptData::decode(gateway, value.toString().toUtf8(), plain)
+            if (!CryptData::decodeProfileSecret(profileId, gateway, QStringLiteral("client-key"),
+                    value.toString().toUtf8(), plain)
                 && value.toString().contains(QStringLiteral("-----BEGIN")))
                 plain = value.toString();
             if (plain.isEmpty()) {
@@ -2016,9 +2017,35 @@ void MainWindow::on_actionDuplicateProfile_triggered()
         return;
     }
     /* Копия получает собственный стабильный ID: это независимый профиль,
-     * а не второе имя того же подключения. */
-    settings.setValue(QStringLiteral("server:") + dst + QStringLiteral("/neoroute-id"),
-        QUuid::createUuid().toString(QUuid::WithoutBraces));
+     * а не второе имя того же подключения. На macOS Keychain-записи тоже
+     * переносим из пространства старого ID в пространство нового: одного
+     * изменения neoroute-id недостаточно — маркер указывал бы на старые
+     * записи и два профиля снова делили бы секреты. */
+    const QString dstGroup = QStringLiteral("server:") + dst;
+    const QString oldId = settings.value(srcGroup + QStringLiteral("/neoroute-id")).toString();
+    const QString newId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+#ifdef Q_OS_MACOS
+    const QString gateway = settings.value(srcGroup + QStringLiteral("/server")).toString();
+    for (const char* purpose : {"password", "client-key", "token-str"}) {
+        const QString field = QStringLiteral("server:") + dst + QLatin1Char('/') + QLatin1String(purpose);
+        const QByteArray copied = settings.value(field).toByteArray();
+        if (!copied.startsWith("keychain"))
+            continue;
+        QString plain;
+        QByteArray encoded;
+        if (!CryptData::decodeProfileSecret(oldId, gateway, QLatin1String(purpose), copied, plain)
+            || !CryptData::encode(CryptData::profileContext(newId, gateway, QLatin1String(purpose)),
+                                  plain, encoded)) {
+            settings.remove(dstGroup);
+            settings.sync();
+            QMessageBox::warning(this, T("Дублировать профиль"),
+                T("Не удалось перенести секреты профиля в Keychain. Копия не создана; исходный профиль не изменён."));
+            return;
+        }
+        settings.setValue(field, encoded);
+    }
+#endif
+    settings.setValue(dstGroup + QStringLiteral("/neoroute-id"), newId);
     settings.sync();
     if (settings.status() != QSettings::NoError) {
         QMessageBox::warning(this, T("Дублировать профиль"), T("Не удалось записать профиль в реестр."));
@@ -2451,7 +2478,16 @@ void MainWindow::checkHelperVpn()
     if (helperVpnSession.isEmpty()) return;
     const QString status = helperVpnRequest(QStringList{
         QStringLiteral("VPN_STATUS"), helperVpnSession, QStringLiteral("GO")});
-    const bool running = status.contains(QStringLiteral("running"));
+    /* Отсутствие ответа или недоступность Helper — не подтверждение того,
+     * что процесс завершился. Реагировать можно только на явный stopped. */
+    if (status.isEmpty() || status.contains(QStringLiteral("unknown"))
+        || status.contains(QStringLiteral("ERROR"))) {
+        if (statusDetail) statusDetail->setText(T("Состояние VPN не подтверждено службой Helper."));
+        return;
+    }
+    const bool stopped = status.contains(QStringLiteral("stopped"));
+    const bool running = status.contains(QStringLiteral("running")) && !stopped;
+    if (!running && !stopped) return;
     const QString logPath = helperVpnSession + QStringLiteral("/openconnect.log");
     QString log;
     {
@@ -2488,6 +2524,19 @@ void MainWindow::checkHelperVpn()
         /* openconnect согласовывает TLS+DTLS 5-15 с, плюс маршруты больших
          * профилей (572 сети через route add по одной) — до 40 с. Ждём 90 с. */
         if (!running || helperVpnClock.elapsed() > 90000) {
+            /* Если процесс ещё работает, таймаут — не повод забыть о нём.
+             * Сначала штатная остановка через Helper (SIGTERM → disconnect),
+             * затем очистка и только потом сброс состояния GUI. */
+            if (running) {
+                const QString stoppedReply = helperVpnRequest(QStringList{
+                    QStringLiteral("STOP_VPN"), helperVpnSession, QStringLiteral("GO")});
+                if (!stoppedReply.startsWith(QStringLiteral("STOP_OK"))) {
+                    // Не оставлять ложный статус «Отключено» при живом VPN.
+                    helperVpnClock.start();
+                    if (statusDetail) statusDetail->setText(T("Не удалось подтвердить остановку VPN. Повторяю."));
+                    return;
+                }
+            }
             helperVpnTimer->stop();
             const QString err = log.section(QLatin1Char('\n'), -2, -2).trimmed();
             Logger::instance().addMessage(T("Соединение не установлено: %1 [отладка: ip='%2', ctxId='%3', наш='%4']")
@@ -2505,6 +2554,8 @@ void MainWindow::checkHelperVpn()
     if (connectionState == STATUS_CONNECTED && !running) {
         helperVpnTimer->stop();
         Logger::instance().addMessage(T("Соединение разорвано (openconnect завершился)."));
+        /* Не оставлять маршруты/DNS завершившейся сессии и не ждать ручного
+         * отключения: после подтверждённой смерти процесса освобождаем всё. */
         disconnectSession();
     }
 }

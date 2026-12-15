@@ -47,6 +47,7 @@
 #include <mutex>
 #include <atomic>
 #include <chrono>
+#include <cerrno>
 
 namespace {
 
@@ -700,12 +701,35 @@ void startVpn(int client, const std::vector<std::string>& args)
 // /etc/resolver/* остаются и ломают DNS после отключения.
 void cleanupSessionResolvers(const std::string& session)
 {
+    const std::string marker = "# NeoRoute VPN macOS resolver v1";
     std::ifstream journal(session + "/owned-routes.resolvers");
     if (!journal) return;
     std::string path;
     while (std::getline(journal, path)) {
         while (!path.empty() && (path.back() == '\r' || path.back() == ' ')) path.pop_back();
         if (path.rfind("/etc/resolver/", 0) != 0) continue;
+        // Журнал — не единственное доказательство владения: файл мог быть
+        // заменён пользователем/другой программой. Чужой файл не удаляем.
+        std::ifstream candidate(path);
+        std::string firstLine;
+        if (!std::getline(candidate, firstLine)) continue;
+        if (!firstLine.empty() && firstLine.back() == '\r') firstLine.pop_back();
+        bool legacy = false;
+        if (firstLine != marker && path.rfind("/etc/resolver/", 0) == 0) {
+            // Старый файл 1.0.10 — только простые nameserver/port из журнала
+            // этой же сессии. Файлы с чужими параметрами не трогаем.
+            legacy = true;
+            std::string line;
+            while (std::getline(candidate, line)) {
+                if (!line.empty() && line.back() == '\r') line.pop_back();
+                if (line.empty()) continue;
+                if (line.rfind("nameserver ", 0) != 0 && line.rfind("port ", 0) != 0) {
+                    legacy = false; break;
+                }
+            }
+            if (legacy && firstLine.rfind("nameserver ", 0) != 0) legacy = false;
+        }
+        if (firstLine != marker && !legacy) continue;
         ::unlink(path.c_str());
     }
     journal.close();
@@ -717,19 +741,31 @@ void stopVpn(int client, const std::string& session)
 {
     routes::agent().stop();
     const pid_t pid = readVpnPid(session);
-    if (pid <= 0 || ::kill(pid, 0) != 0) {
+    bool processGone = (pid > 0 && ::kill(pid, 0) != 0 && errno == ESRCH);
+    if (pid <= 0 || processGone) {
         cleanupSessionResolvers(session);
         dprintf(client, "STOP_OK none\n");
         return;
     }
     ::kill(pid, SIGTERM);
     for (int i = 0; i < 200; ++i) { // до 20 с: скрипт disconnect + остановка поллера
-        if (::kill(pid, 0) != 0) break;
+        if (::kill(pid, 0) != 0 && errno == ESRCH) { processGone = true; break; }
         usleep(100000);
     }
-    if (::kill(pid, 0) == 0) ::kill(pid, SIGKILL);
+    if (!processGone && ::kill(pid, 0) == 0) {
+        ::kill(pid, SIGKILL);
+        for (int i = 0; i < 50; ++i) {
+            if (::kill(pid, 0) != 0 && errno == ESRCH) { processGone = true; break; }
+            usleep(100000);
+        }
+    }
     ::unlink((session + "/openconnect.pid").c_str());
     cleanupSessionResolvers(session);
+    if (!processGone) {
+        ::syslog(LOG_ERR, "STOP_VPN timeout pid=%d", (int)pid);
+        dprintf(client, "STOP_FAIL timeout %d\n", (int)pid);
+        return;
+    }
     dprintf(client, "STOP_OK %d\n", (int)pid);
 }
 
@@ -737,7 +773,15 @@ void stopVpn(int client, const std::string& session)
 void vpnStatus(int client, const std::string& session)
 {
     const pid_t pid = readVpnPid(session);
-    const bool alive = pid > 0 && ::kill(pid, 0) == 0;
+    if (pid <= 0) {
+        dprintf(client, "VPN_STATUS unknown %d\n", (int)pid);
+        return;
+    }
+    const bool alive = ::kill(pid, 0) == 0;
+    if (!alive && errno != ESRCH) {
+        dprintf(client, "VPN_STATUS unknown %d\n", (int)pid);
+        return;
+    }
     dprintf(client, "VPN_STATUS %s %d\n", alive ? "running" : "stopped", (int)pid);
 }
 

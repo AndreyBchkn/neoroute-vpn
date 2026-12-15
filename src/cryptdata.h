@@ -27,6 +27,15 @@ class CryptData {
 public:
     static bool encode(const QString& context, const QString& secret, QByteArray& encoded);
     static bool decode(const QString& context, const QByteArray& encoded, QString& secret);
+    /* Контекст секрета конкретного профиля и его назначения. На macOS
+     * профиль имеет постоянный UUID, поэтому переименование и два профиля
+     * одного шлюза не смешивают записи Keychain. На Windows это прежний
+     * gateway — формат DPAPI-шифротекста не меняется. */
+    static QString profileContext(const QString& profileId, const QString& gateway,
+                                  const QString& purpose);
+    static bool decodeProfileSecret(const QString& profileId, const QString& gateway,
+                                    const QString& purpose, const QByteArray& encoded,
+                                    QString& secret);
 
 private:
 };

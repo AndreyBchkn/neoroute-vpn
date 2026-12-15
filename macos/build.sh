@@ -17,6 +17,13 @@ for pkg in cmake ninja qt@6 openconnect pkg-config; do
 done
 QT_PREFIX=$(brew --prefix qt@6)
 
+# Git на Windows может выдать CRLF даже для shell-сценариев (.gitattributes
+# должен защищать, но существующий checkout мог быть получен до правила).
+# Нормализуем без sed/расширений номера строк: awk есть в  base macOS.
+for script in src/macos/vpnc-script.sh src/macos/system-dns.sh src/macos/helper/install-helper.sh; do
+    awk '{ sub(/\r$/, ""); print }' "$script" > "$script.lf" && /bin/mv -f "$script.lf" "$script"
+done
+
 echo "== 2/4 Конфигурация CMake =="
 cmake -S . -B build -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
@@ -28,7 +35,7 @@ echo "== 3/4 Сборка =="
 cmake --build build -j "$(sysctl -n hw.ncpu)"
 
 echo "== 4/4 Самопроверка =="
-./build/bin/NeoRouteVPN.app/Contents/MacOS/NeoRouteVPN --self-test
+"./build/bin/NeoRoute VPN.app/Contents/MacOS/NeoRoute VPN" --self-test
 
 echo
 echo "Готово: build/bin/NeoRoute VPN.app"

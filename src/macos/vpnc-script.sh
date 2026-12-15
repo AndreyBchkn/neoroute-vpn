@@ -23,6 +23,9 @@ SESSION_FILE="$SCRIPT_DIR/session.json"
 CONTEXT_FILE="$SCRIPT_DIR/context.json"
 OWNED_FILE="$SCRIPT_DIR/owned-routes.txt"
 RESOLVER_DIR="/etc/resolver"
+# Владелец файла определяется только этой меткой, записанной вместе с ним.
+# nameserver 127.0.0.1/8.8.8.8 и имя домена не доказывают, что файл наш.
+RESOLVER_MARKER="# NeoRoute VPN macOS resolver v1"
 POLLER_PID_FILE="$SCRIPT_DIR/poller.pid"
 POLLER_LOG="$SCRIPT_DIR/poller.log"
 
@@ -104,36 +107,119 @@ prefix_of() {
 
 # ---------- План маршрутов (порт buildPlan из vpnc-script.js) ----------
 
-# protected: серверные исключения (CISCO_SPLIT_EXC_*) плюс, в режиме exclude,
-# сети из профиля. desired: сети из session.json (режим only) либо пусто.
-build_plan() {
-    local mode="$1"
-    local protected_list desired_list
-    protected_list="$(list_protected "$mode")"
-    if [ "$mode" = "only" ]; then
-        desired_list="$(session_nets)"
-    else
-        desired_list=""
-    fi
-    local plan="" p d base plen seen
-    for d in $desired_list; do
-        base=$(net_base "$d"); plen=$(prefix_of "$d")
-        plan="$plan $base/$plen"
+# IPv4 CIDR -> [начало, конец) как целые числа. Bash на macOS 64-битный,
+# поэтому крайний диапазон /0 (адрес 2^32) не переполняет арифметику.
+cidr_bounds() {
+    local net="$1" ip len octet ipint=0 size
+    [[ "$net" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}/[0-9]{1,2}$ ]] || return 1
+    ip="${net%/*}"
+    len="${net##*/}"
+    len=$((10#$len))
+    [ "$len" -le 32 ] || return 1
+    local IFS='.'
+    set -- $ip
+    [ "$#" -eq 4 ] || return 1
+    for octet in "$@"; do
+        octet=$((10#$octet))
+        [ "$octet" -le 255 ] || return 1
+        ipint=$(( (ipint << 8) + octet ))
     done
-    # В режиме exclude туннель получает маршрут по умолчанию, минус protected:
-    # это реализуем отдельно (см. apply_plan), здесь plan пуст.
-    echo "$plan"
+    size=$((1 << (32 - len)))
+    echo "$(( (ipint / size) * size )) $(( (ipint / size) * size + size ))"
+}
+
+# Разбить [lo, hi) на минимальные CIDR-префиксы. /0 намеренно не выдают:
+# openconnect-git-скрипт не должен забирать весь трафик одним маршрутом.
+emit_prefixes() {
+    local lo="$1" hi="$2" size bits a b c d
+    while [ "$lo" -lt "$hi" ]; do
+        size=1
+        bits=32
+        while [ "$bits" -gt 1 ] && [ $((lo % (size * 2))) -eq 0 ] &&
+              [ $((lo + size * 2)) -le "$hi" ]; do
+            size=$((size * 2))
+            bits=$((bits - 1))
+        done
+        a=$(( (lo >> 24) & 255 ))
+        b=$(( (lo >> 16) & 255 ))
+        c=$(( (lo >> 8) & 255 ))
+        d=$(( lo & 255 ))
+        printf '%s.%s.%s.%s/%s\n' "$a" "$b" "$c" "$d" "$bits"
+        lo=$((lo + size))
+    done
+}
+
+# Вычесть protected из requested на уровне префиксов. Это не временная
+# метрика и не надежда на существующий маршрут: из плана туннеля реально
+# исключаются диапазоны, а не пересекающиеся подсети остаются системе.
+subtract_plan() {
+    local requested="$1" protected="$2" n lo hi last cur k a b plo phi
+    local count=0
+    for n in $protected; do
+        cidr_bounds "$n" >/dev/null || { echo "invalid protected IPv4 network: $n" >&2; return 1; }
+    done
+    while read -r lo hi; do
+        [ -n "$lo" ] || continue
+        last=$count
+        if [ "$last" -eq 0 ]; then
+            plo[0]="$lo"; phi[0]="$hi"
+            count=1
+        elif [ "$lo" -le "${phi[$((last - 1))]}" ]; then
+            if [ "$hi" -gt "${phi[$((last - 1))]}" ]; then phi[$((last - 1))]="$hi"; fi
+        else
+            plo[$last]="$lo"; phi[$last]="$hi"
+            count=$((last + 1))
+        fi
+    done < <(for n in $protected; do cidr_bounds "$n"; done | sort -n -k1,1 -k2,2)
+    for n in $requested; do
+        cidr_bounds "$n" >/dev/null || { echo "invalid requested IPv4 network: $n" >&2; return 1; }
+    done
+    while read -r lo hi; do
+        [ -n "$lo" ] || continue
+        cur="$lo"
+        for ((k=0; k<count; k++)); do
+            a="${plo[$k]}"; b="${phi[$k]}"
+            [ "$b" -le "$cur" ] && continue
+            [ "$a" -ge "$hi" ] && break
+            if [ "$a" -gt "$cur" ]; then
+                if [ "$a" -lt "$hi" ]; then emit_prefixes "$cur" "$a"; else emit_prefixes "$cur" "$hi"; fi
+            fi
+            if [ "$b" -gt "$cur" ]; then cur="$b"; fi
+            [ "$cur" -ge "$hi" ] && break
+        done
+        [ "$cur" -lt "$hi" ] && emit_prefixes "$cur" "$hi"
+    done < <(for n in $requested; do cidr_bounds "$n"; done)
+}
+
+# desired: сети профиля (only) либо весь IPv4 (all/exclude).
+# protected: серверные no-route плюс сети профиля в exclude. Применяемое
+# множество = desired минус protected для всех трёх режимов.
+build_plan() {
+    local mode="$1" requested protected
+    case "$mode" in
+        only) requested="$(session_nets)" ;;
+        all|exclude) requested="0.0.0.0/0" ;;
+        *) echo "invalid split mode: $mode" >&2; return 1 ;;
+    esac
+    protected="$(list_protected "$mode")" || return 1
+    subtract_plan "$requested" "$protected" | awk 'NF && !seen[$0]++'
 }
 
 list_protected() {
     # Серверные no-route: CISCO_SPLIT_EXC_<i>_ADDR / _MASKLEN.
-    local out="" i=0 addr mlen
+    # OpenConnect нумерует их с нуля (как и JS-версия скрипта).
+    local out="" i=0 count="${CISCO_SPLIT_EXC_COUNT:-}" addr mlen mask
     while : ; do
-        i=$((i + 1))
+        if [ -n "$count" ] && [ "$i" -ge "$count" ]; then break; fi
         eval "addr=\${CISCO_SPLIT_EXC_${i}_ADDR:-}"
         eval "mlen=\${CISCO_SPLIT_EXC_${i}_MASKLEN:-}"
+        if [ -z "$mlen" ]; then
+            eval "mask=\${CISCO_SPLIT_EXC_${i}_MASK:-}"
+            [ -n "$mask" ] && mlen="$(mask_bits "$mask")"
+        fi
         [ -n "$addr" ] || break
         out="$out $addr/$mlen"
+        i=$((i + 1))
     done
     if [ "$1" = "exclude" ]; then
         # В exclude-режиме сети профиля — тоже «защищённые»: они не в туннеле.
@@ -259,21 +345,13 @@ route_add_batch() {
     log "routes: added=$added failed=$failed"
 }
 
-apply_default_via_tunnel() {
-    # Режим exclude/all: туннель получает маршрут по умолчанию с более
-    # низким приоритетом, чем физический шлюз (два дефолта, физический выше).
-    record_route 0.0.0.0/1
-    record_route 128.0.0.0/1
-    log "default: split-horizon 0.0.0.0/1 + 128.0.0.0/1 via $TUNDEV"
-}
-
 apply_resolvers() {
     # /etc/resolver/<домен> — нативный per-domain DNS macOS: запросы по этим
     # доменам уходят на DNS туннеля, остальные — как раньше. Маршруты к самим
     # DNS-серверам добавлены отдельно, иначе запросы утекут мимо туннеля.
     # Если приложение подняло локальный split-DNS (split-dns.port), запросы
     # идут на него: он выдаёт адреса CDN только после установки маршрута.
-    local resolvers="" d base first_dns port
+    local resolvers="" d base first_dns port tmp_resolver
     first_dns=$(tunnel_dns_list | awk '{print $1}')
     [ -n "$first_dns" ] || { echo "warning: DNS туннеля не задан, резолверы не созданы" >&2; return 0; }
     mkdir -p "$RESOLVER_DIR" 2>/dev/null || { echo "warning: нет прав на $RESOLVER_DIR" >&2; return 0; }
@@ -283,17 +361,6 @@ apply_resolvers() {
         port=$(tr -d ' \t\r\n' < "$SCRIPT_DIR/split-dns.port" 2>/dev/null) || port=""
         case "$port" in ''|*[!0-9]*) port="" ;; esac
     fi
-    # Уборка наследия прежних версий: файлы-«TLD» (com, net, app, ...) без
-    # точки перехватывали целые зоны. Удаляем только наши (по nameserver).
-    for stale in "$RESOLVER_DIR"/*; do
-        [ -f "$stale" ] || continue
-        case "${stale##*/}" in
-            *.*) continue ;;
-        esac
-        if grep -qxE 'nameserver (8\.8\.8\.8|127\.0\.0\.1)' "$stale" 2>/dev/null; then
-            rm -f "$stale"
-        fi
-    done
     for d in $(watch_domains); do
         # Канонический домен профиля — и есть зона перехвата. Раньше здесь
         # отрезался первый лейбл (${d#*.}), из-за чего для "youtube.com"
@@ -309,13 +376,23 @@ apply_resolvers() {
         else
             want=$(printf 'nameserver %s' "$first_dns")
         fi
-        if [ ! -f "$file" ]; then
-            printf '%s\n' "$want" > "$file" || continue
-            echo "$file" >> "$OWNED_FILE.resolvers"
-        elif [ "$(cat "$file" 2>/dev/null)" != "$want" ] &&
-             grep -qxE 'nameserver (8\.8\.8\.8|127\.0\.0\.1)' "$file" 2>/dev/null; then
-            # Наш файл от прошлой сессии (порт сменился) — перезаписываем.
-            printf '%s\n' "$want" > "$file" || continue
+        # Файлы, перечисленные в старом журнале текущей сессии, — известный
+        # формат NeoRoute 1.0.10: их разрешено обновить новым маркером.
+        if [ -f "$file" ] && ! grep -Fqx -- "$RESOLVER_MARKER" "$file" 2>/dev/null &&
+           ! grep -Fqx -- "$file" "$OWNED_FILE.resolvers" 2>/dev/null; then
+            log "warning: существующий $file не принадлежит NeoRoute — не изменяю его"
+            continue
+        fi
+        tmp_resolver="$file.neoroute.$$"
+        if printf '%s\n%s\n' "$RESOLVER_MARKER" "$want" > "$tmp_resolver" &&
+           chmod 0644 "$tmp_resolver" && mv -f "$tmp_resolver" "$file"; then
+            if ! grep -Fqx -- "$file" "$OWNED_FILE.resolvers" 2>/dev/null; then
+                echo "$file" >> "$OWNED_FILE.resolvers" || continue
+            fi
+        else
+            rm -f "$tmp_resolver"
+            log "warning: не удалось записать $file"
+            continue
         fi
         if [ -z "$resolvers" ]; then
             resolvers="\"$file\""
@@ -438,7 +515,16 @@ cleanup_owned() {
     cleanup_routes || return 1
     if [ -f "$OWNED_FILE.resolvers" ]; then
         while read -r f; do
-            [ -n "$f" ] && rm -f "$f" && removed=$((removed + 1))
+            if [ -n "$f" ] && grep -Fqx -- "$RESOLVER_MARKER" "$f" 2>/dev/null; then
+                rm -f "$f" && removed=$((removed + 1))
+            elif [ -n "$f" ] &&
+                 grep -Eq '^nameserver[[:space:]]+([0-9]{1,3}\.){3}[0-9]{1,3}$' "$f" 2>/dev/null &&
+                 ! grep -Eq '^#|^(domain|search|options|port)[[:space:]]' "$f" 2>/dev/null; then
+                # В журнале текущей сессии может остаться файл старого формата
+                # 1.0.10 (nameserver + необязательный port). Заменяем его
+                # новым маркерным только во время connect текущей сессии.
+                rm -f "$f" && removed=$((removed + 1))
+            fi
         done < "$OWNED_FILE.resolvers"
         rm -f "$OWNED_FILE.resolvers"
     fi
@@ -470,9 +556,6 @@ case "$REASON" in
         nets_line="$(build_plan "$MODE")"
         # shellcheck disable=SC2086
         route_add_batch $nets_line
-        if [ "$MODE" != "only" ]; then
-            apply_default_via_tunnel
-        fi
         : apply_resolvers_moved_below
         # маршруты к DNS-серверам туннеля (иначе scoped-запросы утечут)
         dns_routes=""

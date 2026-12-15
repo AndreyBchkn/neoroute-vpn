@@ -160,6 +160,7 @@ private:
     QString m_server_gateway;
     QString m_token_string;
     QString m_label;
+    QString m_credential_id;
     int m_token_type;
     QString m_protocol_name;
     QByteArray m_server_pin;
@@ -177,7 +178,6 @@ private:
     bool m_split_lists_auto;
     QString m_split_learned_ips;
 };
-
 
 
 

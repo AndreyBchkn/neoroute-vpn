@@ -23,6 +23,7 @@
 #include <OcSettings.h>
 #include <cstdio>
 #include <mutex>
+#include <QUuid>
 
 namespace {
 // QSettings instances are thread-local to each call; serialize application writes
@@ -181,8 +182,21 @@ int StoredServer::load(QString& name)
     this->m_label = name;
     OcSettings settings;
     int rval = 1;
+    const bool existing = settings.childGroups().contains(PREFIX + name);
 
     settings.beginGroup(PREFIX + name);
+    m_credential_id = settings.value(QStringLiteral("neoroute-id")).toString();
+    if (m_credential_id.isEmpty()) {
+        m_credential_id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        if (existing) {
+            settings.setValue(QStringLiteral("neoroute-id"), m_credential_id);
+            settings.sync();
+            if (settings.status() != QSettings::NoError) {
+                m_last_err = QStringLiteral("не удалось сохранить идентификатор профиля для Keychain");
+                rval = -1;
+            }
+        }
+    }
 
     this->m_server_gateway = settings.value("server").toString();
     if (this->m_server_gateway.isEmpty() == true) {
@@ -209,7 +223,8 @@ int StoredServer::load(QString& name)
 
     if (this->m_batch_mode == true) {
         this->m_groupname = settings.value("groupname").toString();
-        ret = CryptData::decode(this->m_server_gateway,
+        ret = CryptData::decodeProfileSecret(m_credential_id, this->m_server_gateway,
+            QStringLiteral("password"),
             settings.value("password").toByteArray(),
             this->m_password);
         if (ret == false) {
@@ -234,7 +249,8 @@ int StoredServer::load(QString& name)
 
     QString str;
     const QString rawKey = settings.value("client-key").toString();
-    ret = CryptData::decode(this->m_server_gateway, rawKey.toUtf8(), str);
+    ret = CryptData::decodeProfileSecret(m_credential_id, this->m_server_gateway,
+        QStringLiteral("client-key"), rawKey.toUtf8(), str);
     if (ret == false) {
         /* Ревью: профили старых версий хранили закрытый ключ открытым текстом.
          * Принимаем старый формат, чтобы профиль загружался; при ближайшем
@@ -259,7 +275,8 @@ int StoredServer::load(QString& name)
     this->m_server_pin = settings.value("server-hash").toByteArray();
     this->m_server_pin_algo = settings.value("server-hash-algo").toInt();
 
-    ret = CryptData::decode(this->m_server_gateway,
+    ret = CryptData::decodeProfileSecret(m_credential_id, this->m_server_gateway,
+        QStringLiteral("token-str"),
         settings.value("token-str").toByteArray(),
         this->m_token_string);
     if (ret == false) {
@@ -294,6 +311,9 @@ int StoredServer::save()
     OcSettings settings;
     settings.beginGroup(PREFIX + this->m_label);
 
+    if (m_credential_id.isEmpty())
+        m_credential_id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    settings.setValue("neoroute-id", this->m_credential_id);
     settings.setValue("server", this->m_server_gateway);
     settings.setValue("batch", this->m_batch_mode);
     settings.setValue("split-mode", this->m_split_mode);
@@ -316,7 +336,8 @@ int StoredServer::save()
         settings.remove("password");
     } else {
         QByteArray encoded;
-        if (!CryptData::encode(this->m_server_gateway, this->m_password, encoded)) {
+        if (!CryptData::encode(CryptData::profileContext(m_credential_id, m_server_gateway,
+                QStringLiteral("password")), this->m_password, encoded)) {
             settings.endGroup();
             this->m_last_err = QStringLiteral("не удалось зашифровать пароль средствами Windows");
             return -1;
@@ -350,7 +371,8 @@ int StoredServer::save()
     data.clear();
     if (this->m_client.key_export(data) == 0 && !data.isEmpty()) {
         QByteArray encoded;
-        if (!CryptData::encode(this->m_server_gateway, QString::fromLatin1(data), encoded)) {
+        if (!CryptData::encode(CryptData::profileContext(m_credential_id, m_server_gateway,
+                QStringLiteral("client-key")), QString::fromLatin1(data), encoded)) {
             settings.endGroup();
             this->m_last_err = QStringLiteral("не удалось зашифровать клиентский ключ средствами Windows");
             return -1;
@@ -368,7 +390,8 @@ int StoredServer::save()
         settings.setValue("token-type", this->m_token_type);
     } else {
         QByteArray encoded;
-        if (!CryptData::encode(this->m_server_gateway, this->m_token_string, encoded)) {
+        if (!CryptData::encode(CryptData::profileContext(m_credential_id, m_server_gateway,
+                QStringLiteral("token-str")), this->m_token_string, encoded)) {
             settings.endGroup();
             this->m_last_err = QStringLiteral("не удалось зашифровать одноразовый пароль средствами Windows");
             return -1;
@@ -416,11 +439,19 @@ int StoredServer::saveAuthentication(const QString& password)
         return -1;
     }
     settings.beginGroup(group);
+    if (m_credential_id.isEmpty()) {
+        m_credential_id = settings.value(QStringLiteral("neoroute-id")).toString();
+        if (m_credential_id.isEmpty()) {
+            m_credential_id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+            settings.setValue(QStringLiteral("neoroute-id"), m_credential_id);
+        }
+    }
     if (password.isEmpty()) {
         settings.remove("password");
     } else {
         QByteArray encoded;
-        if (!CryptData::encode(this->m_server_gateway, password, encoded)) {
+        if (!CryptData::encode(CryptData::profileContext(m_credential_id, m_server_gateway,
+                QStringLiteral("password")), password, encoded)) {
             settings.endGroup();
             this->m_last_err = QStringLiteral("не удалось зашифровать пароль средствами Windows");
             return -1;
@@ -452,13 +483,15 @@ int StoredServer::saveTokenCounter(const QString& expected, const QString& updat
     }
     settings.beginGroup(group);
     QString stored;
-    if (!CryptData::decode(this->m_server_gateway, settings.value("token-str").toByteArray(), stored)
+    if (!CryptData::decodeProfileSecret(m_credential_id, m_server_gateway,
+            QStringLiteral("token-str"), settings.value("token-str").toByteArray(), stored)
         || stored != expected) {
         settings.endGroup();
         return 1;
     }
     QByteArray encoded;
-    if (!CryptData::encode(this->m_server_gateway, updated, encoded)) {
+    if (!CryptData::encode(CryptData::profileContext(m_credential_id, m_server_gateway,
+            QStringLiteral("token-str")), updated, encoded)) {
         settings.endGroup();
         this->m_last_err = QStringLiteral("не удалось зашифровать одноразовый пароль");
         return -1;
@@ -786,4 +819,3 @@ void StoredServer::set_split_learned_ips(const QString& ips)
 {
     this->m_split_learned_ips = ips;
 }
-

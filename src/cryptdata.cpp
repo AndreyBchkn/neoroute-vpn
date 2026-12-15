@@ -168,23 +168,30 @@ bool CryptData::encode(const QString& context, const QString& secret, QByteArray
         reinterpret_cast<const UInt8*>(payload.constData()),
         static_cast<CFIndex>(payload.size()));
 
-    /* Храним ровно одно актуальное значение: старую запись удаляем. */
-    const void* delKeys[] = { kSecClass, kSecAttrService, kSecAttrAccount };
-    const void* delValues[] = { kSecClassGenericPassword, service, account };
-    CFDictionaryRef delQuery = CFDictionaryCreate(kCFAllocatorDefault, delKeys, delValues, 3,
+    /* Обновляем только запись этого профиля и назначения. Сначала не удалять:
+     * если Keychain откажет в записи нового значения, старое должно остаться. */
+    const void* selectKeys[] = { kSecClass, kSecAttrService, kSecAttrAccount };
+    const void* selectValues[] = { kSecClassGenericPassword, service, account };
+    CFDictionaryRef selectQuery = CFDictionaryCreate(kCFAllocatorDefault, selectKeys, selectValues, 3,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    SecItemDelete(delQuery);
-
-    const void* addKeys[] = { kSecClass, kSecAttrService, kSecAttrAccount,
-        kSecValueData, kSecAttrAccessible };
-    const void* addValues[] = { kSecClassGenericPassword, service, account, data,
-        kSecAttrAccessibleAfterFirstUnlock };
-    CFDictionaryRef addQuery = CFDictionaryCreate(kCFAllocatorDefault, addKeys, addValues, 5,
+    const void* updateKeys[] = { kSecValueData };
+    const void* updateValues[] = { data };
+    CFDictionaryRef updateQuery = CFDictionaryCreate(kCFAllocatorDefault, updateKeys, updateValues, 1,
         &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
-    const OSStatus status = SecItemAdd(addQuery, nullptr);
+    OSStatus status = SecItemUpdate(selectQuery, updateQuery);
+    CFRelease(updateQuery);
+    if (status == errSecItemNotFound) {
+        const void* addKeys[] = { kSecClass, kSecAttrService, kSecAttrAccount,
+            kSecValueData, kSecAttrAccessible };
+        const void* addValues[] = { kSecClassGenericPassword, service, account, data,
+            kSecAttrAccessibleAfterFirstUnlock };
+        CFDictionaryRef addQuery = CFDictionaryCreate(kCFAllocatorDefault, addKeys, addValues, 5,
+            &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+        status = SecItemAdd(addQuery, nullptr);
+        CFRelease(addQuery);
+    }
 
-    CFRelease(addQuery);
-    CFRelease(delQuery);
+    CFRelease(selectQuery);
     CFRelease(data);
     CFRelease(account);
     CFRelease(service);
@@ -192,7 +199,9 @@ bool CryptData::encode(const QString& context, const QString& secret, QByteArray
         return false;
     }
     /* Маркер в профиле: значение теперь живёт в Keychain. */
-    encoded = QByteArrayLiteral("keychain");
+    /* Новый маркер отличает запись с UUID профиля от старой общей записи
+     * "NeoRoute VPN <gateway>". Старый маркер оставляем только для чтения. */
+    encoded = QByteArrayLiteral("keychain:v2");
     return true;
 }
 
@@ -246,3 +255,27 @@ bool CryptData::decode(const QString&, const QByteArray& encoded, QString& secre
 }
 
 #endif
+
+QString CryptData::profileContext(const QString& profileId, const QString& gateway,
+                                  const QString& purpose)
+{
+#if defined(__APPLE__)
+    Q_UNUSED(gateway);
+    return QStringLiteral("v2:") + profileId + QLatin1Char(':') + purpose;
+#else
+    Q_UNUSED(profileId);
+    Q_UNUSED(purpose);
+    return gateway;
+#endif
+}
+
+bool CryptData::decodeProfileSecret(const QString& profileId, const QString& gateway,
+                                    const QString& purpose, const QByteArray& encoded,
+                                    QString& secret)
+{
+    /* Старый общий слот 1.0.10 перезаписывался при каждом сохранении. Его
+     * маркер не говорит, пароль там, ключ или токен. Не размножаем один
+     * неизвестный секрет по трём полям: такое значение требуется ввести
+     * заново. Саму старую запись Keychain сохраняем, не удаляем. */
+    return decode(profileContext(profileId, gateway, purpose), encoded, secret);
+}
