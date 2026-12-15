@@ -42,7 +42,6 @@ extern "C" {
 #include <QDateTime>
 #include <QDesktopServices>
 #include <QDialog>
-#include <QEventTransition>
 #include <QFileSelector>
 #include <QFutureWatcher>
 #include <QLineEdit>
@@ -51,8 +50,6 @@ extern "C" {
 #include <QInputDialog>
 #include <QMessageBox>
 #include <OcSettings.h>
-#include <QSignalTransition>
-#include <QStateMachine>
 #include <QUrl>
 #include <QSslSocket>
 #include <QColor>
@@ -362,103 +359,12 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
 
     // Window preferences are loaded after the modern size constraints are in place.
     readSettings();
-    // TODO: initial app window state machine
-    m_appWindowStateMachine = new QStateMachine(this);
-
-    QState* s111_normalWindow = new QState();
-    m_appWindowStateMachine->addState(s111_normalWindow);
-    s111_normalWindow->assignProperty(ui->actionRestore, "enabled", false);
-    s111_normalWindow->assignProperty(ui->actionMinimize, "enabled", true);
-
-    QState* s112_minimizedWindow = new QState();
-    m_appWindowStateMachine->addState(s112_minimizedWindow);
-    connect(s112_minimizedWindow, &QState::entered, [=]() {
-        showMinimized();
-        if (ui->actionMinimizeToTheNotificationArea->isChecked()) {
-            QTimer::singleShot(10, this, SLOT(hide()));
-        }
-    });
-    connect(s112_minimizedWindow, &QState::exited, [=]() {
-        this->showNormal();
-        if (ui->actionMinimizeToTheNotificationArea->isChecked()) {
-            show();
-            raise();
-            activateWindow();
-        }
-    });
-    s112_minimizedWindow->assignProperty(ui->actionRestore, "enabled", true);
-    s112_minimizedWindow->assignProperty(ui->actionMinimize, "enabled", false);
-
-    /* «Запускать свёрнутым» — только при старте из автозапуска. При ручном
-     * запуске по иконке окно обязано показаться. */
-    if (ui->actionStartMinimized->isChecked() && isLaunchedByAutostart()) {
-        m_appWindowStateMachine->setInitialState(s112_minimizedWindow);
-    } else {
-        m_appWindowStateMachine->setInitialState(s111_normalWindow);
-    }
-
-    // TODO: move outside...
-    class MinimizeEventTransition : public QEventTransition {
-    public:
-        MinimizeEventTransition(QMainWindow* mw, Qt::WindowState state)
-            : QEventTransition(mw, QEvent::WindowStateChange)
-            , m_mw(mw)
-            , m_state(state)
-        {
-        }
-
-    protected:
-        bool eventTest(QEvent* e) override
-        {
-            if (!QEventTransition::eventTest(e)) {
-                return false;
-            }
-            QStateMachine::WrappedEvent* we = static_cast<QStateMachine::WrappedEvent*>(e);
-            if (we->event()->type() == QEvent::WindowStateChange) {
-                return (m_mw->windowState() == m_state);
-            }
-            return false;
-        }
-
-    private:
-        QMainWindow* m_mw;
-        Qt::WindowState m_state;
-    };
-    // TODO: move outside...
-    class RestoreEventTransition : public QEventTransition {
-    public:
-        RestoreEventTransition(QMainWindow* mw, Qt::WindowState state)
-            : QEventTransition(mw, QEvent::WindowStateChange)
-            , m_mw(mw)
-            , m_state(state)
-        {
-        }
-
-    protected:
-        bool eventTest(QEvent* e) override
-        {
-            if (!QEventTransition::eventTest(e)) {
-                return false;
-            }
-            QStateMachine::WrappedEvent* we = static_cast<QStateMachine::WrappedEvent*>(e);
-            if (we->event()->type() == QEvent::WindowStateChange) {
-                return (m_mw->windowState() == m_state);
-            }
-            return false;
-        }
-
-    private:
-        QMainWindow* m_mw;
-        Qt::WindowState m_state;
-    };
-
-    MinimizeEventTransition* minimizeEvent = new MinimizeEventTransition(this, Qt::WindowMinimized);
-    minimizeEvent->setTargetState(s112_minimizedWindow);
-    s111_normalWindow->addTransition(minimizeEvent);
-
-    RestoreEventTransition* restoreEvent = new RestoreEventTransition(this, Qt::WindowNoState);
-    restoreEvent->setTargetState(s111_normalWindow);
-    s112_minimizedWindow->addTransition(restoreEvent);
+    /* Свернуть/восстановить. Раньше здесь была QStateMachine, но модуль
+     * Qt StateMachine есть только с Qt 6.5; для сборки под macOS 10.14
+     * (Qt 6.2) то же поведение делаем по событию WindowStateChange. */
+    ui->actionRestore->setEnabled(false);
+    ui->actionMinimize->setEnabled(true);
+    m_startMinimizedWindow = ui->actionStartMinimized->isChecked() && isLaunchedByAutostart();
 
     // start timer to check latest version
     /* Auto update check disabled: this is a fork, upstream versions do not apply */
@@ -679,7 +585,14 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
     CatalogStore::ensure_seeded();
     updateProfileUi();
     updateRoutingSummary();
-    m_appWindowStateMachine->start();
+    if (m_startMinimizedWindow) {
+        m_windowMinimized = true;
+        ui->actionRestore->setEnabled(true);
+        ui->actionMinimize->setEnabled(false);
+        showMinimized();
+        if (ui->actionMinimizeToTheNotificationArea->isChecked())
+            QTimer::singleShot(10, this, SLOT(hide()));
+    }
 }
 
 MainWindow::~MainWindow()
@@ -3045,6 +2958,28 @@ void MainWindow::changeEvent(QEvent* event)
         }
     }
     QMainWindow::changeEvent(event);
+
+    if (event->type() == QEvent::WindowStateChange) {
+        if (windowState() & Qt::WindowMinimized) {
+            if (!m_windowMinimized) {
+                m_windowMinimized = true;
+                ui->actionRestore->setEnabled(true);
+                ui->actionMinimize->setEnabled(false);
+                if (ui->actionMinimizeToTheNotificationArea->isChecked())
+                    QTimer::singleShot(10, this, SLOT(hide()));
+            }
+        } else if (windowState() == Qt::WindowNoState) {
+            if (m_windowMinimized) {
+                m_windowMinimized = false;
+                ui->actionRestore->setEnabled(false);
+                ui->actionMinimize->setEnabled(true);
+                showNormal();
+                if (ui->actionMinimizeToTheNotificationArea->isChecked()) {
+                    show(); raise(); activateWindow();
+                }
+            }
+        }
+    }
 }
 
 /* Пересоздание окна после смены языка: новый экземпляр строится уже с новым

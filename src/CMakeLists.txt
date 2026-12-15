@@ -209,7 +209,6 @@ target_link_libraries (${PROJECT_NAME}
     Qt6::Gui
     Qt6::Widgets
     Qt6::Network
-    Qt6::StateMachine
 )
 
 if(APPLE)

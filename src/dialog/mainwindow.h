@@ -52,7 +52,6 @@ extern "C" {
 }
 
 class LogDialog;
-class QStateMachine;
 class QTemporaryDir;
 struct VpnSessionResult { QString error; bool transient = false; bool certRejected = false; QString certHash; };
 
@@ -276,7 +275,8 @@ public:
     QString cstp_cipher;
     QString dtls_cipher;
 
-    QStateMachine* m_appWindowStateMachine;
+    bool m_windowMinimized = false;
+    bool m_startMinimizedWindow = false;
     QSystemTrayIcon* m_trayIcon;
     QMenu* m_trayIconMenu = nullptr;
     QMenu* m_trayIconMenuConnections;
