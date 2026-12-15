@@ -199,6 +199,7 @@ private:
     class QAction* actionCheckUpdates = nullptr;
     class Updater* m_updater = nullptr;
     class QPushButton* splitRulesButton = nullptr;
+    class QMenu* profileSwitchMenu = nullptr;
     QAction* actionRestoreNetwork = nullptr;
     class QLocalServer* m_vpnControl = nullptr;
     class QLocalSocket* m_releaseSocket = nullptr;
@@ -219,6 +220,7 @@ private:
     void completeDisconnect();
     void updateProfileUi();
     void updateRoutingSummary();
+    void rebuildProfileSwitchMenu();
     void open_tunnel_rules();
 
     /* «Восстановить сеть»: снять правила NRPT, убрать наши туннельные

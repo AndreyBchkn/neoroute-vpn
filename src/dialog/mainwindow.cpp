@@ -269,6 +269,7 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
     }
 
     connect(ui->serverList, &QComboBox::currentTextChanged, this, [this]() {
+        rebuildProfileSwitchMenu();
         updateProfileUi();
         updateRoutingSummary();
     });
@@ -363,6 +364,13 @@ MainWindow::MainWindow(QWidget* parent, bool useTray, const QString profileName)
 #endif
     /* Оба меню профилей (в контексте списка серверов и «Файл → Профили»)
      * показывают один и тот же набор действий. */
+    if (!profileSwitchMenu) {
+        profileSwitchMenu = new QMenu(T("Переключить профиль"), serverProfilesMenu);
+        serverProfilesMenu->insertMenu(serverProfilesMenu->actions().isEmpty()
+                                           ? nullptr : serverProfilesMenu->actions().first(),
+                                       profileSwitchMenu);
+        rebuildProfileSwitchMenu();
+    }
     ui->menuProfiles->clear();
     for (QAction* action : serverProfilesMenu->actions())
         ui->menuProfiles->addAction(action);
@@ -885,6 +893,7 @@ void MainWindow::reload_settings()
         if (legacy >= 0 && legacy < ui->serverList->count()) index = legacy;
     }
     if (index >= 0) ui->serverList->setCurrentIndex(index);
+    rebuildProfileSwitchMenu();
     updateProfileUi();
     updateRoutingSummary();
 }
@@ -930,6 +939,7 @@ void MainWindow::updateProfileUi()
     const bool selected = ui->serverList->currentIndex() >= 0
         && ui->serverList->itemText(ui->serverList->currentIndex()) == ui->serverList->currentText();
     ui->serverList->setEnabled(idle);
+    if (profileSwitchMenu) profileSwitchMenu->setEnabled(idle);
     ui->actionEditSelectedProfile->setEnabled(selected && !quitting
         && (idle || connectionState == STATUS_CONNECTED));
     ui->actionRemoveSelectedProfile->setEnabled(idle && selected);
@@ -976,6 +986,36 @@ static QIcon tunnelRulesIcon(const QWidget* w)
     p.end();
     Q_UNUSED(xs);
     return QIcon(pm);
+}
+
+
+/* Список профилей для быстрого переключения: «Профили → Переключить профиль».
+ * Раньше выбор был только в выпадающем поле «Сервер», которое выглядит как
+ * строка ввода. */
+void MainWindow::rebuildProfileSwitchMenu()
+{
+    if (!profileSwitchMenu) return;
+    profileSwitchMenu->clear();
+    const bool idle = connectionState == STATUS_DISCONNECTED && !quitting;
+    profileSwitchMenu->setEnabled(idle);
+    if (ui->serverList->count() == 0) {
+        profileSwitchMenu->addAction(T("Нет профилей"))->setEnabled(false);
+        return;
+    }
+    for (int i = 0; i < ui->serverList->count(); ++i) {
+        const QString name = ui->serverList->itemText(i);
+        QAction* action = profileSwitchMenu->addAction(name);
+        action->setCheckable(true);
+        action->setChecked(i == ui->serverList->currentIndex());
+        connect(action, &QAction::triggered, this, [this, name]() {
+            if (connectionState != STATUS_DISCONNECTED) return;
+            const int index = ui->serverList->findText(name);
+            if (index >= 0) ui->serverList->setCurrentIndex(index);
+            else ui->serverList->setCurrentText(name);
+            updateProfileUi();
+            updateRoutingSummary();
+        });
+    }
 }
 
 void MainWindow::open_tunnel_rules()
@@ -3583,6 +3623,7 @@ void MainWindow::retranslateCustomTexts()
     if (actionAutostart) actionAutostart->setText(T("Запускать при входе в систему"));
     if (actionCheckUpdates) actionCheckUpdates->setText(T("Проверить обновления…"));
     if (splitRulesButton) splitRulesButton->setText(T("Правила…"));
+    if (profileSwitchMenu) profileSwitchMenu->setTitle(T("Переключить профиль"));
     if (actionConnectOnStart) actionConnectOnStart->setText(T("Подключаться при запуске"));
     if (actionUpdateCatalog) actionUpdateCatalog->setText(T("Обновить каталог RockBlack…"));
     if (actionRestartRouting) actionRestartRouting->setText(T("Перезапустить маршрутизацию"));
