@@ -324,6 +324,12 @@ std::string openconnectBinary()
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
         if (!line.empty()) return line;
     }
+    /* По умолчанию — CLI внутри бандла приложения (Linux/macOS-сборка
+     * переносит его в Resources/bin). Homebrew-путь остаётся резервным
+     * для разработческих копий на машине сборки. */
+    const char* bundled =
+        "/Applications/NeoRoute VPN.app/Contents/Resources/bin/openconnect";
+    if (::access(bundled, X_OK) == 0) return bundled;
     return "/usr/local/Cellar/openconnect/9.21/bin/openconnect";
 }
 

@@ -104,12 +104,30 @@ if(APPLE)
         macos/system-dns.sh
             PROPERTIES MACOSX_PACKAGE_LOCATION Resources
     )
+    # macOS >= 10.14: вложенный openconnect CLI и библиотеки к нему. На
+    # legacy-сборке (minos 10.14) это единственный работающий вариант —
+    # на Mac с 10.14 Homebrew-путей нет. Пути задаются при упаковке и
+    # копируются после add_executable ниже.
+    set(NEOROUTE_VENDOR_OC_BIN "" CACHE FILEPATH "Путь к openconnect CLI для встраивания в macOS-бандл")
+    set(NEOROUTE_VENDOR_LIBS_DIR "" CACHE PATH "Каталог legacy-библиотек для Resources/lib")
 endif()
 
 add_executable(${PROJECT_NAME}
     ${${PROJECT_NAME}_SRCS}
     ${${PROJECT_NAME}_RESOURCES}
 )
+
+if(APPLE AND NEOROUTE_VENDOR_OC_BIN AND NEOROUTE_VENDOR_LIBS_DIR)
+    add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_BUNDLE_CONTENT_DIR:${PROJECT_NAME}>/Resources/bin"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${NEOROUTE_VENDOR_OC_BIN}"
+            "$<TARGET_BUNDLE_CONTENT_DIR:${PROJECT_NAME}>/Resources/bin/openconnect"
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_BUNDLE_CONTENT_DIR:${PROJECT_NAME}>/Resources/lib"
+    )
+endif()
 
 if(MINGW)
     add_definitions(-DSPDLOG_WCHAR_FILENAMES)

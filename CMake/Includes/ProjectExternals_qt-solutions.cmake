@@ -5,7 +5,10 @@ ExternalProject_Add(qt-solutions-${qt-solutions-TAG}
     PREFIX ${CMAKE_BINARY_DIR}/external/
     INSTALL_DIR ${CMAKE_BINARY_DIR}/external
 
-    CMAKE_ARGS -DQt6_DIR=${Qt6_DIR} -DCMAKE_PREFIX_PATH=${CMAKE_PREFIX_PATH} -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR>
+    # Qt-префикс берём из Qt6_DIR, а не из общего CMAKE_PREFIX_PATH: тот может
+    # содержать список путей (наши legacy-библиотеки; Qt), а ExternalProject
+    # вставляет аргументы без кавычек — «;» ломает разбор аргументов CMake.
+    CMAKE_ARGS -DQt6_DIR=${Qt6_DIR} -DCMAKE_PREFIX_PATH=${Qt6_DIR}/../../.. -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX:PATH=<INSTALL_DIR>
 
     UPDATE_DISCONNECTED 0
     UPDATE_COMMAND ""
