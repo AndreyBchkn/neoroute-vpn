@@ -108,10 +108,21 @@ bool CryptData::decode(const QString& context, const QByteArray& encoded, QStrin
     secret.clear();
     if (encoded.isEmpty())
         return true;
-    if (!lib_init || !encoded.startsWith("xxxx"))
+    if (!lib_init)
         return false;
 
-    QByteArray input = QByteArray::fromBase64(encoded.mid(4), QByteArray::AbortOnBase64DecodingErrors);
+    /* QSettings на Windows может хранить QByteArray строкой с обёрткой
+     * "@ByteArray(...)" (так значение попадает в реестр после импорта или
+     * сохранения профиля из интерфейса). Без снятия обёртки проверка ниже
+     * не видела маркер "xxxx", и сохранённый пароль молча не использовался. */
+    QByteArray body = encoded;
+    const QByteArray wrapperStart = QByteArrayLiteral("@ByteArray(");
+    if (body.startsWith(wrapperStart) && body.endsWith(')'))
+        body = body.mid(wrapperStart.size(), body.size() - wrapperStart.size() - 1);
+    if (!body.startsWith("xxxx"))
+        return false;
+
+    QByteArray input = QByteArray::fromBase64(body.mid(4), QByteArray::AbortOnBase64DecodingErrors);
     if (input.isEmpty())
         return false;
     QByteArray contextBytes = context.toUtf8();

@@ -437,6 +437,28 @@ int StoredServer::saveAuthentication(const QString& password)
     return 0;
 }
 
+
+/* Запись только имени пользователя, введённого в форме входа. */
+int StoredServer::saveUsername(const QString& username)
+{
+    if (this->m_label.isEmpty()) return -1;
+    std::lock_guard<std::mutex> lock(profileWriteMutex);
+    OcSettings settings;
+    const QString group = PREFIX + this->m_label;
+    if (!settings.childGroups().contains(group)) return -1;
+    settings.beginGroup(group);
+    settings.setValue("username", username);
+    settings.sync();
+    const QSettings::Status status = settings.status();
+    settings.endGroup();
+    if (status != QSettings::NoError) {
+        this->m_last_err = QStringLiteral("не удалось записать имя пользователя");
+        return -1;
+    }
+    this->m_username = username;
+    return 0;
+}
+
 /* Счётчик одноразовых паролей обновляется только если сохранённое значение
  * всё ещё совпадает с ожидаемым: иначе параллельная правка профиля затрётся. */
 int StoredServer::saveTokenCounter(const QString& expected, const QString& updated)

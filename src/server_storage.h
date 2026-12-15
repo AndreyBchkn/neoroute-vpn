@@ -30,6 +30,7 @@ public:
     int save();
     // Worker writes are field-scoped and must not recreate or overwrite edited profiles.
     int saveAuthentication(const QString& password);
+    int saveUsername(const QString& username);
     int saveTokenCounter(const QString& expected, const QString& updated);
     int saveLearnedIps();
     bool has_client_credentials() const;

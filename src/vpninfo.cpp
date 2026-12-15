@@ -216,6 +216,7 @@ static int process_auth_form(void* privdata, struct oc_auth_form* form)
 
             if (strcasecmp(opt->name, "username") == 0) {
                 vpn->ss->set_username(text);
+                vpn->pending_username = text;
             }
 
             openconnect_set_option_value(opt, text.toUtf8().data());
@@ -574,10 +575,14 @@ int VpnInfo::connect()
     }
 
     /* Вход выполнен: только теперь можно записать пароль в профиль. */
-    if (ss->get_batch_mode() && !pending_password.isEmpty() && ss->saveAuthentication(pending_password) != 0) {
-        Logger::instance().addMessage(T("Не удалось сохранить пароль: %1").arg(ss->m_last_err));
+    if (ss->get_batch_mode()) {
+        if (!pending_password.isEmpty() && ss->saveAuthentication(pending_password) != 0)
+            Logger::instance().addMessage(T("Не удалось сохранить пароль: %1").arg(ss->m_last_err));
+        if (!pending_username.isEmpty() && ss->saveUsername(pending_username) != 0)
+            Logger::instance().addMessage(T("Не удалось сохранить имя пользователя: %1").arg(ss->m_last_err));
     }
     pending_password.clear();
+    pending_username.clear();
 
     if (this->ss->get_disable_udp() != true) {
         ret = openconnect_setup_dtls(vpninfo, ss->get_dtls_reconnect_timeout());

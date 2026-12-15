@@ -69,6 +69,7 @@ public:
     bool transient_failure = false;
     bool certificate_rejected = false;
     QString pending_password;
+    QString pending_username;
     QString rejected_cert_hash;
 
     void notify_connected();
