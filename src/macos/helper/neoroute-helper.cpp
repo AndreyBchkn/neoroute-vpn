@@ -630,6 +630,43 @@ void startVpn(int client, const std::vector<std::string>& args)
     const std::string& key = args[2];
     const std::string& script = args[3];
     const std::string& session = args[4];
+    /* Вход по логину/паролю: GUI передаёт cert/key = "-" и две последние
+     * строки username/password. Пароль не попадает в argv openconnect —
+     * только в stdin дочернего процесса (--passwd-on-stdin). */
+    const bool passwordAuth = cert == "-" && key == "-" && args.size() >= 7;
+    std::string authUser;
+    std::string authPassword;
+    if (passwordAuth) {
+        /* base64: пароль или логин со значением "GO" иначе оборвали бы
+         * разбор строк протокола; заодно не бинарные данные в сокете. */
+        auto decode64 = [](const std::string& in) -> std::string {
+            static const std::string table =
+                "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            if (in.empty() || in.size() % 4 != 0 || in.size() > 4096) return std::string();
+            std::string out;
+            out.reserve(in.size() * 3 / 4);
+            unsigned int val = 0;
+            int bits = 0;
+            for (char c : in) {
+                if (c == '=') break;
+                const size_t idx = table.find(c);
+                if (idx == std::string::npos) return std::string();
+                val = (val << 6) | static_cast<unsigned int>(idx);
+                bits += 6;
+                if (bits >= 8) {
+                    bits -= 8;
+                    out.push_back(static_cast<char>((val >> bits) & 0xff));
+                }
+            }
+            return out;
+        };
+        authUser = decode64(args[5]);
+        authPassword = decode64(args[6]);
+        if (authUser.empty() || authPassword.empty()) {
+            dprintf(client, "START_FAIL -1\n");
+            return;
+        }
+    }
 
     // Скрипт выполняется от root — только из доверенных мест.
     if (!trusted(script, trustPrefixes())) { dprintf(client, "START_FAIL -7\n"); return; }
@@ -682,9 +719,19 @@ void startVpn(int client, const std::vector<std::string>& args)
         }
         if (::kill(old, 0) == 0) ::kill(old, SIGKILL);
     }
+    int passwordPipe[2] = {-1, -1};
+    if (passwordAuth && ::pipe(passwordPipe) != 0) {
+        dprintf(client, "START_FAIL -3\n");
+        return;
+    }
     const pid_t pid = ::fork();
     if (pid < 0) { dprintf(client, "START_FAIL -3\n"); return; }
     if (pid == 0) {
+        if (passwordAuth) {
+            ::close(passwordPipe[1]);
+            ::dup2(passwordPipe[0], STDIN_FILENO);
+            ::close(passwordPipe[0]);
+        }
         const std::string logPath = session + "/openconnect.log";
         const int logFd = ::open(logPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0644);
         ::dup2(logFd, STDOUT_FILENO);
@@ -699,12 +746,37 @@ void startVpn(int client, const std::vector<std::string>& args)
          * пустым, и хелпер считал процесс остановленным. */
         pidOut.close();
         // cert/key лежат в каталоге сессии (созданы приложением, 0600).
-        ::execl(openconnectBinary().c_str(), "openconnect",
-            "--certificate", cert.c_str(),
-            "--sslkey", key.c_str(),
-            "--script", staged.c_str(),
-            server.c_str(), static_cast<char*>(nullptr));
+        if (passwordAuth) {
+            std::string userOpt = "--user=" + authUser;
+            ::execl(openconnectBinary().c_str(), "openconnect",
+                userOpt.c_str(),
+                "--passwd-on-stdin",
+                "--script", staged.c_str(),
+                server.c_str(), static_cast<char*>(nullptr));
+        } else {
+            ::execl(openconnectBinary().c_str(), "openconnect",
+                "--certificate", cert.c_str(),
+                "--sslkey", key.c_str(),
+                "--script", staged.c_str(),
+                server.c_str(), static_cast<char*>(nullptr));
+        }
         _exit(127);
+    }
+    if (passwordAuth) {
+        ::close(passwordPipe[0]);
+        std::string line = authPassword;
+        line.push_back('\n');
+        const char* p = line.data();
+        size_t left = line.size();
+        while (left > 0) {
+            const ssize_t n = ::write(passwordPipe[1], p, left);
+            if (n <= 0) break;
+            p += n;
+            left -= static_cast<size_t>(n);
+        }
+        ::close(passwordPipe[1]);
+        // Пароль больше не нужен в родительском процессе Helper.
+        std::fill(authPassword.begin(), authPassword.end(), '\0');
     }
     dprintf(client, "START_OK %d\n", (int)pid);
     routes::agent().start(session);

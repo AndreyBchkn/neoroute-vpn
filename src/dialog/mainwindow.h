@@ -157,6 +157,8 @@ private:
     QTimer* timer;
     QTimer* helperVpnTimer = nullptr;
     QString helperVpnSession;
+    QString helperAuthPassword;
+    bool helperRememberPassword = false;
     QElapsedTimer helperVpnClock;
 #ifdef Q_OS_MACOS
     /* Локальный split-DNS: адреса CDN выдаются браузеру только после того,

@@ -960,6 +960,8 @@ void MainWindow::disconnectSession()
             return;
         }
         helperVpnSession.clear();
+        helperAuthPassword.clear();
+        helperRememberPassword = false;
         if (helperVpnTimer) helperVpnTimer->stop();
         workerDone = true;
         completeDisconnect();
@@ -1398,11 +1400,69 @@ void MainWindow::beginConnect()
     const QString keySessionPath = workDir.filePath(QStringLiteral("client-key.pem"));
     QFile::remove(certSessionPath);
     QFile::remove(keySessionPath);
-    const bool secretsCopied = QFile::copy(ss->get_cert_file(), certSessionPath)
+    const bool profileHasCert = ss->has_client_credentials();
+    const bool secretsCopied = profileHasCert
+        && QFile::copy(ss->get_cert_file(), certSessionPath)
         && QFile::copy(ss->get_key_file(), keySessionPath);
     if (secretsCopied) {
         QFile::setPermissions(certSessionPath, QFile::ReadOwner | QFile::WriteOwner);
         QFile::setPermissions(keySessionPath, QFile::ReadOwner | QFile::WriteOwner);
+    }
+    /* Вход по логину и паролю: у профиля нет клиентского сертификата.
+     * Спрашиваем только то, чего нет в профиле. Пароль не передаём в
+     * командной строке openconnect: Helper отдаёт его через stdin. */
+    QString macUsername;
+    QString macPassword;
+    if (!profileHasCert) {
+        macUsername = ss->get_username().trimmed();
+        if (macUsername.isEmpty()) {
+            bool ok = false;
+            macUsername = QInputDialog::getText(this, T("Вход в VPN"),
+                T("Имя пользователя для %1:").arg(ss->get_server_gateway()),
+                QLineEdit::Normal, QString(), &ok).trimmed();
+            if (!ok) {
+                Logger::instance().addMessage(T("Подключение отменено: не введено имя пользователя."));
+                cmd_fd = INVALID_SOCKET;
+                startup_connect = false;
+                delete vpninfo;
+                delete std::exchange(routeWork, nullptr);
+                stopSplitDns();
+                changeStatus(STATUS_DISCONNECTED);
+                return;
+            }
+        }
+        if (ss->get_batch_mode())
+            macPassword = ss->get_password();
+        if (macPassword.isEmpty()) {
+            bool ok = false;
+            macPassword = QInputDialog::getText(this, T("Вход в VPN"),
+                T("Пароль для %1 (пользователь %2):").arg(ss->get_server_gateway(), macUsername),
+                QLineEdit::Password, QString(), &ok);
+            if (!ok) {
+                Logger::instance().addMessage(T("Подключение отменено: не введён пароль."));
+                cmd_fd = INVALID_SOCKET;
+                startup_connect = false;
+                delete vpninfo;
+                delete std::exchange(routeWork, nullptr);
+                stopSplitDns();
+                changeStatus(STATUS_DISCONNECTED);
+                return;
+            }
+        }
+        macUsername.replace(QLatin1Char('\r'), QString()).replace(QLatin1Char('\n'), QString());
+        macPassword.replace(QLatin1Char('\r'), QString()).replace(QLatin1Char('\n'), QString());
+        if (macUsername.isEmpty() || macPassword.isEmpty()) {
+            Logger::instance().addMessage(T("Подключение отменено: имя пользователя или пароль пустые."));
+            cmd_fd = INVALID_SOCKET;
+            startup_connect = false;
+            delete vpninfo;
+            delete std::exchange(routeWork, nullptr);
+            stopSplitDns();
+            changeStatus(STATUS_DISCONNECTED);
+            return;
+        }
+        helperAuthPassword = ss->get_batch_mode() ? ss->get_password() : QString();
+        helperRememberPassword = false;
     }
     const QString gateway = ss->get_server_gateway();
     /* Локальный split-DNS: перехватывает домены профиля и выдаёт адрес CDN
@@ -1442,9 +1502,26 @@ void MainWindow::beginConnect()
      * из бандла (доверенный путь), а не мост из сессионного каталога. */
     const QString realScript = QDir::cleanPath(QDir(QCoreApplication::applicationDirPath())
         .filePath(QStringLiteral("../Resources/vpnc-script.sh")));
-    const QString resp = secretsCopied ? helperVpnRequest(QStringList{
-        QStringLiteral("START_VPN"), gateway, certSessionPath, keySessionPath,
-        realScript, workDir.path(), QStringLiteral("GO")}) : QString();
+    QString resp;
+    if (secretsCopied) {
+        resp = helperVpnRequest(QStringList{
+            QStringLiteral("START_VPN"), gateway, certSessionPath, keySessionPath,
+            realScript, workDir.path(), QStringLiteral("GO")});
+    } else if (!profileHasCert && !macUsername.isEmpty() && !macPassword.isEmpty()) {
+        resp = helperVpnRequest(QStringList{
+            QStringLiteral("START_VPN"), gateway, QStringLiteral("-"), QStringLiteral("-"),
+            realScript, workDir.path(),
+            QString::fromLatin1(macUsername.toUtf8().toBase64()),
+            QString::fromLatin1(macPassword.toUtf8().toBase64()),
+            QStringLiteral("GO")});
+        if (resp.startsWith(QStringLiteral("START_OK"))) {
+            helperAuthPassword = macPassword;
+            helperRememberPassword = ss->get_batch_mode();
+        }
+    } else {
+        Logger::instance().addMessage(T("Запуск openconnect через хелпер не удался: сертификат не подготовлен (%1)")
+            .arg(profileHasCert ? T("ошибка копирования client-cert/client-key") : T("нет входа по паролю")));
+    }
     delete vpninfo; // владеет ss
     this->cmd_fd = INVALID_SOCKET;
     workerDone = true;
@@ -2444,6 +2521,13 @@ void MainWindow::checkHelperVpn()
                 ui->dnsLabel->setText(dns);
             }
             helperVpnClock.invalidate();
+            if (helperRememberPassword && !helperAuthPassword.isEmpty()) {
+                StoredServer saved;
+                if (saved.load(activeProfile) > 0 && saved.saveAuthentication(helperAuthPassword) != 0)
+                    Logger::instance().addMessage(T("Не удалось сохранить пароль: %1").arg(saved.m_last_err));
+                helperRememberPassword = false;
+            }
+            helperAuthPassword.clear();
             changeStatus(STATUS_CONNECTED);
             return;
         }
@@ -2470,6 +2554,8 @@ void MainWindow::checkHelperVpn()
                      ip, ctx.value(QStringLiteral("sessionId")).toString(), routeSession));
             if (statusDetail) statusDetail->setText(T("Соединение не установлено; подробности в журнале."));
             helperVpnSession.clear();
+            helperAuthPassword.clear();
+            helperRememberPassword = false;
             startup_connect = false;
             stopSplitDns();
             changeStatus(STATUS_DISCONNECTED);
