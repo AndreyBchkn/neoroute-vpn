@@ -280,7 +280,7 @@ bool Updater::writeInstallScript(const QString& installerPath, QString* scriptPa
        << "SRC=\"$ROOT/NeoRoute VPN.app\"\n"
        << "PKG=\"$ROOT/NeoRoute Helper.pkg\"\n"
        << "test -d \"$SRC\" -a -f \"$SRC/Contents/Info.plist\" || { echo 'invalid update bundle' >&2; exit 1; }\n"
-       << "test -x \"$SRC/Contents/MacOS/NeoRouteVPN\" || { echo 'missing GUI executable' >&2; exit 1; }\n"
+       << "test -x \"$SRC/Contents/MacOS/NeoRoute VPN\" || { echo 'missing GUI executable' >&2; exit 1; }\n"
        << "if [ -e \"$PKG\" ]; then [ -f \"$PKG\" ] || { echo 'invalid helper package' >&2; exit 1; }; fi\n"
        << "/usr/bin/codesign --verify --deep --strict \"$SRC\" || exit 1\n"
        << "if [ -f \"$PKG\" ]; then /usr/sbin/pkgutil --check-signature \"$PKG\" >/dev/null 2>&1 || true; fi\n"
