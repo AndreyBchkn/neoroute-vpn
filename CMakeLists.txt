@@ -14,7 +14,7 @@ if(NOT DEFINED NEOROUTE_VERSION)
     if(APPLE)
         set(NEOROUTE_VERSION "1.0.3" CACHE STRING "Версия продукта для macOS")
     else()
-        set(NEOROUTE_VERSION "2.1.32" CACHE STRING "Версия продукта для Windows")
+        set(NEOROUTE_VERSION "2.1.33" CACHE STRING "Версия продукта для Windows")
     endif()
 endif()
 
